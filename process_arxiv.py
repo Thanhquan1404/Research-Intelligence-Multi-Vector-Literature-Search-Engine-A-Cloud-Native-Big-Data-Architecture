@@ -41,6 +41,24 @@ def walk_sections(body: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield from walk_sections(node.get("subsections", {}))
 
 
+import re   # add at top of file if missing
+
+
+# Signature patterns for text back-fill (matches heading-style lines only)
+_SIGNATURE_PATTERNS = {
+    "background": [r"introduction", r"related\s+work", r"background",
+                   r"motivation", r"preliminar"],
+    "method":     [r"method", r"approach", r"framework", r"architecture",
+                   r"model", r"design", r"implementation", r"algorithm"],
+    "result":     [r"results?", r"experiments?", r"evaluation", r"findings?",
+                   r"analys[ie]s", r"observation", r"benchmark", r"comparison",
+                   r"ablation", r"empirical"],
+    "conclusion": [r"conclusions?", r"discussion", r"summary", r"limitations?",
+                   r"final remarks?", r"closing remarks?", r"takeaways?",
+                   r"reflections?", r"future\s+work", r"concluding"],
+}
+
+
 def evaluate_quality(
     doc: dict[str, Any],
     sections_flat: list[Section],
@@ -70,6 +88,7 @@ def evaluate_quality(
     empty_sections = 0
     core_chars    = 0
     appendix_chars = 0
+    other_body_chars = 0   # NEW
 
     for node in walk_sections(doc["body"]):
         sr    = node.get("section_role") or {}
@@ -86,13 +105,27 @@ def evaluate_quality(
             appendix_chars += n_chars
         if role == "other" and n_chars > 500:
             unknown_heavy += 1
+        if role == "other":
+            other_body_chars += n_chars
 
     present_groups = set(by_group) - {"other"}
 
-    # FIX v1.4: "Experiments" bridges method AND result groups
     if "experiment" in by_role:
         present_groups.add("method")
         present_groups.add("result")
+    if "result" in present_groups and "method" not in present_groups:
+        if len(by_role) >= 3:
+            present_groups.add("method")
+
+    # Back-fill from PDF text
+    backfilled_groups: list[str] = []
+    for missing_group in REQUIRED_GROUPS - present_groups:
+        for pattern in _SIGNATURE_PATTERNS.get(missing_group, []):
+            if re.search(rf"^\s*(\d+(?:\.\d+)*\.?\s+)?{pattern}\b",
+                         full_text, re.IGNORECASE | re.MULTILINE):
+                present_groups.add(missing_group)
+                backfilled_groups.append(missing_group)
+                break
 
     missing_groups  = sorted(REQUIRED_GROUPS - present_groups)
     imrad_compliant = not missing_groups
@@ -100,9 +133,16 @@ def evaluate_quality(
         reasons.extend(f"NO_{g.upper()}_GROUP" for g in missing_groups)
 
     refs_chars = len(doc["back_matter"].get("References", {}).get("knowledge", ""))
-    denom = max(total_chars, 1)
-    core_ratio = round(core_chars / denom, 4)
-    if core_ratio < ARXIV_MIN_CORE_RATIO:
+
+    # ── LOW_CORE fix: use body_chars (total − refs − appendix) as denominator
+    body_chars = max(total_chars - refs_chars - appendix_chars, 1)
+    core_ratio_of_body = round(core_chars / body_chars, 4)
+    core_ratio = round(core_chars / max(total_chars, 1), 4)
+
+    # Flag only if core is small BOTH absolutely (<5000 chars) AND
+    # relatively (<25% of body) — a legit paper with short intro but normal
+    # method/results would still pass.
+    if core_chars < 5000 and core_ratio_of_body < 0.25:
         reasons.append("LOW_CORE_TO_TOTAL_RATIO")
 
     if unknown_heavy > ARXIV_MAX_UNKNOWN_SECTIONS and not imrad_compliant:
@@ -120,21 +160,24 @@ def evaluate_quality(
     return _gate(
         status, reasons,
         total_chars=total_chars,
+        body_chars=body_chars,
         sections_found=len(sections_flat),
         body_sections=len(list(walk_sections(doc["body"]))),
         sections_by_role=by_role,
         sections_by_group=by_group,
         present_groups=sorted(present_groups),
+        backfilled_groups=backfilled_groups,
         imrad_compliant=imrad_compliant,
         missing_groups=missing_groups,
         core_chars=core_chars,
         references_chars=refs_chars,
         appendix_chars=appendix_chars,
+        other_body_chars=other_body_chars,
         core_to_total_ratio=core_ratio,
+        core_ratio_of_body=core_ratio_of_body,
         unknown_heavy_sections=unknown_heavy,
         empty_sections=empty_sections,
     )
-
 
 def _gate(status: str, reasons: list[str], **metrics) -> dict[str, Any]:
     return {

@@ -18,10 +18,9 @@ ATOM  = {"a": "http://www.w3.org/2005/Atom",
 _NORM  = re.compile(r"\s+")
 _PUNCT = re.compile(r"[^\w\s&-]")
 
-# Metadata fetch retry policy
-METADATA_BATCH_SIZE = 15       # arXiv recommends ≤ 20; use 15 for margin
+METADATA_BATCH_SIZE = 15
 METADATA_MAX_RETRIES = 3
-METADATA_BACKOFF_BASE = 15     # seconds; doubles each retry
+METADATA_BACKOFF_BASE = 15
 METADATA_INTER_BATCH_SLEEP = 3
 
 
@@ -35,8 +34,11 @@ def _fuzzy_match(norm_heading: str, norm_line: str) -> bool:
         return False
     if norm_heading == norm_line:
         return True
-    if len(norm_heading) < 10:
+    if len(norm_heading) < 5:
         return False
+    # Prefix match — heading at start of line (common in pypdf output)
+    if norm_line.startswith(norm_heading):
+        return True
     if abs(len(norm_line) - len(norm_heading)) > 15:
         return False
     return norm_heading in norm_line or norm_line in norm_heading
@@ -44,12 +46,10 @@ def _fuzzy_match(norm_heading: str, norm_line: str) -> bool:
 
 # ── metadata: resilient fetch ───────────────────────────────────────────
 def fetch_arxiv_metadata_batch(arxiv_ids: list[str]) -> dict[str, dict]:
-    """Fetch metadata with retries on 429 and per-batch isolation."""
     out: dict[str, dict] = {}
     for i in range(0, len(arxiv_ids), METADATA_BATCH_SIZE):
         chunk = arxiv_ids[i:i + METADATA_BATCH_SIZE]
-        chunk_data = _fetch_one_metadata_batch(chunk)
-        out.update(chunk_data)
+        out.update(_fetch_one_metadata_batch(chunk))
         time.sleep(METADATA_INTER_BATCH_SLEEP)
     return out
 
@@ -125,18 +125,50 @@ def extract_sections_from_pdf(pdf_path: Path) -> tuple[list[Section], str]:
     reader = PdfReader(str(pdf_path))
     full_text = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
 
-    sections = _sections_from_outline(reader)
-    if sections:
-        _attach_content_via_line_scan(sections, full_text)
-        # If Layer 0 discarded content, fall back to text-based extraction
-        if not any(s.content for s in sections):
-            print(f"  [warn] discarding {len(sections)} outline sections, "
-                  f"trying text extraction")
-            sections = []
+    outline_sections = _sections_from_outline(reader)
+    if outline_sections:
+        _attach_content_via_line_scan(outline_sections, full_text)
+    outline_quality = _evaluate_extraction_quality(outline_sections, len(full_text))
 
+    text_sections = _sections_from_text(full_text)
+    text_quality = _evaluate_extraction_quality(text_sections, len(full_text))
+
+    priority = {"good": 4, "suspicious": 3, "sparse": 2,
+                "over_extracted": 2, "pathological": 1, "empty": 0}
+    op, tp = priority[outline_quality], priority[text_quality]
+
+    if op > tp:
+        return outline_sections, full_text
+    if tp > op:
+        print(f"  [info] text extraction preferred "
+              f"(outline={outline_quality}, text={text_quality})")
+        return text_sections, full_text
+
+    # Tie: avoid over-extraction
+    if len(text_sections) > 3 * max(len(outline_sections), 10):
+        return outline_sections, full_text
+    if len(outline_sections) > 3 * max(len(text_sections), 10):
+        return text_sections, full_text
+    return (text_sections if len(text_sections) >= len(outline_sections)
+            else outline_sections), full_text
+
+
+def _evaluate_extraction_quality(sections: list[Section], total_chars: int) -> str:
     if not sections:
-        sections = _sections_from_text(full_text)
-    return sections, full_text
+        return "empty"
+    sizes = [len(s.content) for s in sections]
+    empty_count = sum(1 for s in sizes if s < 30)
+    max_ratio = max(sizes) / max(total_chars, 1)
+
+    if empty_count / len(sections) > 0.5:
+        return "sparse"
+    if max_ratio > 0.6:
+        return "pathological"
+    if len(sections) > 120:
+        return "over_extracted"
+    if max_ratio > 0.5:
+        return "suspicious"
+    return "good"
 
 
 def _sections_from_outline(reader) -> list[Section]:
@@ -167,7 +199,7 @@ def _sections_from_outline(reader) -> list[Section]:
     return flat
 
 
-# ── text-based heading detection (used by boundary cap) ─────────────────
+# ── boundary detection (permissive — used for cut points only) ─────────
 _TEXT_HEAD_NUM = re.compile(r"^(\d+(?:\.\d+){0,3})\.?\s+[A-Z][A-Za-z]")
 _TEXT_HEAD_NAMES = {
     "introduction", "related work", "background", "methods", "method",
@@ -180,7 +212,6 @@ _TEXT_HEAD_NAMES = {
 
 
 def _is_text_heading(lines: list[str], k: int) -> bool:
-    """Conservative heading detector — 2 rules, both high-precision."""
     if k < 0 or k >= len(lines):
         return False
     s = lines[k].strip()
@@ -194,29 +225,131 @@ def _is_text_heading(lines: list[str], k: int) -> bool:
     return False
 
 
-# ── boundary attachment (3-layer cap) ───────────────────────────────────
-def _attach_content_via_line_scan(sections: list[Section], full_text: str) -> None:
-    """Fill each section's content with 3 boundary layers.
+# ── STRICT section detection (used for real heading extraction) ────────
+_REF_PATTERN = re.compile(
+    r"\bet\s+al\.?\b|https?://|\bdoi:\s*10\.|\barxiv\.org\b",
+    re.IGNORECASE,
+)
+_CITATION_YEAR = re.compile(r"\(\d{4}[a-z]?\)")
+_MATH_CHARS    = re.compile(r"[\\${}∑∫∂]")
+_NUMBERED_HEAD = re.compile(r"^(\d+(?:\.\d+){0,3})\.?\s+(.+)$")
+_ROMAN_HEAD    = re.compile(r"^([IVXLC]+)\.?\s+(.+)$")
+_ALL_CAPS_HEAD = re.compile(r"^[A-Z][A-Z0-9\s\-:&]{3,}$")
 
-    Layer 0: match-rate check — if <40% of headings matched, discard outline.
-    Layer 1: next FOUND outline heading
-    Layer 2: next text-detected heading
-    Layer 3: hard cap at min(4× expected avg, 35% of total lines)
-    """
+_KNOWN_HEADING_NAMES = {
+    "abstract", "introduction", "related work", "background",
+    "methods", "method", "methodology", "approach", "experiments",
+    "experiment", "results", "result", "discussion", "conclusion",
+    "conclusions", "limitations", "future work", "references",
+    "bibliography", "acknowledgments", "acknowledgements",
+    "appendix", "appendices", "evaluation", "analysis",
+    "preliminaries", "summary", "observations", "findings",
+}
+
+
+def _looks_like_heading(line: str) -> tuple[bool, int]:
+    """Strict heading check. Returns (is_heading, level)."""
+    s = line.strip()
+    if not (3 <= len(s) <= 80):
+        return False, 1
+
+    # Reject reference / citation patterns
+    if _REF_PATTERN.search(s):
+        return False, 1
+    if _CITATION_YEAR.search(s):
+        return False, 1
+    # Reject math
+    if _MATH_CHARS.search(s):
+        return False, 1
+    # Reject multi-comma sentences
+    if s.count(",") > 2:
+        return False, 1
+
+    words = s.split()
+    if len(words) > 12:
+        return False, 1
+
+    # Sentence-ending period → reject unless very short
+    if s.endswith((".", "?", "!")) and len(words) > 3:
+        return False, 1
+
+    # Numbered heading
+    m = _NUMBERED_HEAD.match(s)
+    if m:
+        level = m.group(1).count(".") + 1
+        rest = m.group(2).strip()
+        words_rest = rest.split()
+        if not words_rest:
+            return False, 1
+        first = words_rest[0]
+        if not (first[0].isupper() or rest.isupper()):
+            return False, 1
+        # >6 words after number → likely sentence, not heading (unless all-caps)
+        if len(words_rest) > 6 and not rest.isupper():
+            return False, 1
+        return True, level
+
+    # Roman-numeral heading
+    m = _ROMAN_HEAD.match(s)
+    if m and m.group(2).strip()[:1].isupper():
+        return True, 1
+
+    # All-caps heading
+    if _ALL_CAPS_HEAD.match(s) and len(words) <= 8:
+        return True, 1
+
+    # Known IMRaD name — short only
+    if len(words) <= 6 and _norm(s) in _KNOWN_HEADING_NAMES:
+        return True, 1
+
+    return False, 1
+
+
+def _sections_from_text(full_text: str) -> list[Section]:
+    """Strict text-based heading detection."""
+    lines = full_text.split("\n")
+    candidates: list[tuple[int, int, str]] = []
+    last_heading_line = -1
+    MIN_GAP = 3
+
+    for i, line in enumerate(lines):
+        is_heading, level = _looks_like_heading(line)
+        if not is_heading:
+            continue
+        if i - last_heading_line < MIN_GAP:
+            continue
+        next_content = "\n".join(lines[i + 1:i + 8]).strip()
+        if len(next_content) < 50:
+            continue
+        candidates.append((i, level, line.strip()))
+        last_heading_line = i
+
+    if not candidates:
+        return []
+
+    out: list[Section] = []
+    for k, (line_i, level, heading) in enumerate(candidates):
+        end = candidates[k + 1][0] if k + 1 < len(candidates) else len(lines)
+        content = "\n".join(lines[line_i + 1:end]).strip()
+        out.append(Section(level=level, heading=heading, content=content))
+    return out
+
+
+# ── boundary attachment ─────────────────────────────────────────────────
+def _attach_content_via_line_scan(sections: list[Section], full_text: str) -> None:
     lines = full_text.split("\n")
     headings = [_norm(strip_numbering(s.heading)) for s in sections]
     line_idx = [-1] * len(sections)
     cursor = 0
 
-    # Exact match pass
+    # Exact match
     for i, nh in enumerate(headings):
         for j in range(cursor, len(lines)):
             if _norm(strip_numbering(lines[j])) == nh:
                 line_idx[i] = j
                 cursor = j + 1
                 break
-
-    # Fuzzy fallback pass
+    # Fuzzy match
     for i, nh in enumerate(headings):
         if line_idx[i] >= 0:
             continue
@@ -226,18 +359,11 @@ def _attach_content_via_line_scan(sections: list[Section], full_text: str) -> No
                 cursor = j + 1
                 break
 
-    # LAYER 0: if most headings didn't match, the outline is unreliable.
-    # Return early with empty content — caller will discard these sections
-    # and use _sections_from_text instead.
     matched = sum(1 for idx in line_idx if idx >= 0)
     if len(sections) > 2 and matched < len(sections) * 0.4:
-        print(f"  [warn] only {matched}/{len(sections)} outline headings matched "
-              f"(<40%) — outline unreliable, using text extraction")
-        for s in sections:
-            s.content = ""
-        return
+        print(f"  [info] only {matched}/{len(sections)} outline headings matched "
+              f"(<40%) — sparse content, quality comparison will decide")
 
-    # Compute cap
     expected_avg = len(lines) // max(len(sections), 1)
     abs_cap = max(100, min(expected_avg * 4, int(len(lines) * 0.35)))
 
@@ -246,71 +372,21 @@ def _attach_content_via_line_scan(sections: list[Section], full_text: str) -> No
             continue
         start = line_idx[i] + 1
         end = len(lines)
-
-        # Layer 1: outline next-found
         for k in range(i + 1, len(sections)):
             if line_idx[k] > line_idx[i]:
                 end = line_idx[k]
                 break
-
-        # Layer 2: text-detected heading cap
         for k in range(start, min(end, len(lines))):
             if _is_text_heading(lines, k):
                 end = k
                 break
-
-        # Layer 3: hard cap
         if end - start > abs_cap:
             end = start + abs_cap
-
         sec.content = "\n".join(lines[start:end]).strip()
 
-    total = len(full_text)
-    for sec in sections:
-        if total and len(sec.content) > total * 0.5:
-            print(f"  [warn] section {sec.heading!r} = "
-                  f"{len(sec.content)}/{total} chars (>50%) — capped at {abs_cap} lines")
 
-def _sections_from_text(full_text: str) -> list[Section]:
-    lines = full_text.split("\n")
-    _KNOWN_ALIASES = {
-        "abstract", "introduction", "related work", "background",
-        "methods", "methodology", "approach", "experiments", "results",
-        "discussion", "conclusion", "conclusions", "limitations",
-        "future work", "references", "bibliography", "acknowledgments",
-        "acknowledgements", "appendix", "appendices",
-    }
-    _NUM = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+([A-Z][A-Za-z][^\n]{1,120})$")
-    _ACC = re.compile(r"^(\d+(?:\.\d+)*)\.?\s*[A-Z][A-Z ,\-]{2,80}$")
-    candidates: list[tuple[int, int, str]] = []
-    for i, line in enumerate(lines):
-        s = line.strip()
-        if not (3 <= len(s) <= 120):
-            continue
-        m = _NUM.match(s) or _ACC.match(s)
-        if m:
-            level = m.group(1).count(".") + 1
-            after = "\n".join(lines[i + 1:i + 8]).strip()
-            if len(after) >= 80:
-                candidates.append((i, level, s))
-            continue
-        if _norm(s) in _KNOWN_ALIASES:
-            after = "\n".join(lines[i + 1:i + 8]).strip()
-            if len(after) >= 80:
-                candidates.append((i, 1, s))
-    if not candidates:
-        return []
-    out: list[Section] = []
-    for k, (line_i, level, heading) in enumerate(candidates):
-        end = candidates[k + 1][0] if k + 1 < len(candidates) else len(lines)
-        out.append(Section(level=level, heading=heading,
-                           content="\n".join(lines[line_i + 1:end]).strip()))
-    return out
-
-
-# ── abstract fallback from PDF ──────────────────────────────────────────
+# ── abstract fallback + reference extraction ────────────────────────────
 def extract_abstract_from_pdf_text(full_text: str) -> str:
-    """Fallback when metadata API fails: read Abstract from PDF front matter."""
     lines = full_text.split("\n")
     for i, line in enumerate(lines[:200]):
         if _norm(line) == "abstract":
@@ -331,12 +407,20 @@ def extract_abstract_from_pdf_text(full_text: str) -> str:
 
 
 def extract_references_raw(full_text: str) -> str:
-    m = re.search(r"\n(References|Bibliography|REFERENCES)\s*\n", full_text)
+    """Stricter reference extraction supporting common heading styles."""
+    m = re.search(
+        r"(?m)^\s*(?:\d+\.?\s+)?(?:References|Bibliography|REFERENCES|"
+        r"Works\s+Cited|Literature\s+Cited)\s*:?\s*$",
+        full_text,
+    )
     if not m:
         return ""
     start = m.end()
-    nxt = re.search(r"\n(Appendix|Supplementary|Acknowledge?ments?)\b",
-                    full_text[start:], re.IGNORECASE)
+    nxt = re.search(
+        r"(?m)^\s*(?:\d+\.?\s+)?(?:Appendix|Supplementary|Acknowledge?ments?|"
+        r"Reproducibility|Ethics|Funding)\b",
+        full_text[start:], re.IGNORECASE,
+    )
     end = start + nxt.start() if nxt else len(full_text)
     return full_text[start:end].strip()
 
