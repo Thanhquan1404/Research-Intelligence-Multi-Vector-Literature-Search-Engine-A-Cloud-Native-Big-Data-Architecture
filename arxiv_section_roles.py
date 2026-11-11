@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Section-role mapping for arXiv papers. v1.4 — safe generic aliases."""
+"""Section-role mapping for arXiv papers. v1.6 — abstract + appendix coverage."""
 from __future__ import annotations
 
 import re
@@ -7,7 +7,7 @@ from typing import Any
 
 
 SECTION_ROLES: dict[str, Any] = {
-    "version": "1.4.0-arxiv",
+    "version": "1.6.0-arxiv",
 
     "role_group": {
         "abstract": "other", "introduction": "background",
@@ -21,6 +21,9 @@ SECTION_ROLES: dict[str, Any] = {
     },
 
     "aliases": {
+        "abstract": {
+            "abstract", "abstract and keywords",
+        },
         "introduction": {
             "introduction", "intro", "motivation", "motivations", "objectives",
             "aim", "aims", "goal", "goals", "problem statement", "problem definition",
@@ -64,9 +67,10 @@ SECTION_ROLES: dict[str, Any] = {
             "design", "model design", "architecture design",
             "framework overview", "system overview",
             "the method", "the model", "the system", "the framework",
-            # v1.4 — safe generic additions
             "solution", "our solution", "technical approach",
             "solution overview", "proposed solution",
+            "data collection", "data collection and processing",
+            "data processing", "data preprocessing",
         },
         "experiment": {
             "experiment", "experiments", "experimental setup",
@@ -91,8 +95,9 @@ SECTION_ROLES: dict[str, Any] = {
             "experiments and results", "results and analysis",
             "evaluation results", "experimental analysis", "experimental study",
             "observations", "empirical observations", "key observations",
-            # v1.4 — safe
             "experimental findings", "empirical findings",
+            "adoption analysis", "entity-level analysis", "server-level analysis",
+            "results and discussion", "discussion of results",
         },
         "discussion": {
             "discussion", "discussions", "general discussion",
@@ -101,7 +106,6 @@ SECTION_ROLES: dict[str, Any] = {
             "analysis and discussion",
             "broader impact", "societal impact", "ethical considerations",
             "broader implications", "societal implications",
-            # v1.4 — safe
             "reflections", "reflections and discussion",
         },
         "conclusion": {
@@ -113,9 +117,17 @@ SECTION_ROLES: dict[str, Any] = {
             "conclusions and outlook", "conclusion and outlook",
             "lessons learned", "final thoughts", "closing thoughts",
             "conclusions and lessons",
-            # v1.4 — safe
             "takeaways", "key takeaways", "main takeaways",
             "key lessons", "concluding thoughts",
+            "discussion and conclusion", "discussion and conclusions",
+            "conclusions and discussion", "conclusions and discussions",
+            "discussion, conclusion, and future work",
+            "discussion and conclusion and future work",
+            "discussion, conclusions, and future work",
+            "discussion and limitations", "discussion and future work",
+            "discussion, limitations, and future work",
+            "conclusion and limitations",
+            "limitations and conclusion",
         },
         "limitations": {
             "limitations", "limitation", "limitations and future work",
@@ -160,20 +172,27 @@ SECTION_ROLES: dict[str, Any] = {
     },
 
     "patterns": [
+        # ── abstract (checked early; high priority) ───────────────
+        {"re": r"^abstract\b",                              "role": "abstract", "priority": 85},
+
+        # ── related_work ──────────────────────────────────────────
         {"re": r"\brelated\s+work",                         "role": "related_work", "priority": 70},
         {"re": r"\bstate[\s-]+of[\s-]+the[\s-]+art",        "role": "related_work", "priority": 70},
         {"re": r"\bprior\s+work",                           "role": "related_work", "priority": 70},
         {"re": r"\bliterature\s+review",                    "role": "related_work", "priority": 70},
 
+        # ── methods ───────────────────────────────────────────────
         {"re": r"\bproblem\s+formulation",                              "role": "methods", "priority": 60},
         {"re": r"\bproposed\s+(method|approach|framework|model|system|solution)", "role": "methods", "priority": 60},
         {"re": r"\b(theoretical|theory)\s+(analysis|result|framework|background)", "role": "methods", "priority": 55},
+        {"re": r"\bdata\s+(collection|processing)",                     "role": "methods", "priority": 55},
         {"re": r"\bimplementation",                                     "role": "methods", "priority": 50},
         {"re": r"\barchitect",                                          "role": "methods", "priority": 50},
         {"re": r"\b(reasoning|prompt|semantic|response|llm)\s+caching\b", "role": "methods", "priority": 45},
         {"re": r"\b(overview|design)\b",                                "role": "methods", "priority": 40},
         {"re": r"\bframework\b",                                        "role": "methods", "priority": 35},
 
+        # ── results ───────────────────────────────────────────────
         {"re": r"\bexperiments?\b.*\bresults?",             "role": "results", "priority": 80},
         {"re": r"\bresults?\b.*\bexperiments?",             "role": "results", "priority": 80},
         {"re": r"\bmain\s+(results?|theorems?|findings)",   "role": "results", "priority": 75},
@@ -182,33 +201,46 @@ SECTION_ROLES: dict[str, Any] = {
         {"re": r"\bempirical\s+(study|analysis|evaluation|investigation|findings)", "role": "results", "priority": 70},
         {"re": r"\bablation",                               "role": "results", "priority": 60},
         {"re": r"\bcase\s+stud",                            "role": "results", "priority": 60},
+        {"re": r"\badoption\s+analysis",                    "role": "results", "priority": 45},
         {"re": r"\bobservations?\b",                        "role": "results", "priority": 45},
         {"re": r"\bfindings?\b",                            "role": "results", "priority": 45},
         {"re": r"\bworked\s+example",                       "role": "results", "priority": 40},
         {"re": r"\bcost\s+breakdown",                       "role": "results", "priority": 40},
         {"re": r"\banalysis\b",                             "role": "results", "priority": 35},
 
+        # ── discussion ────────────────────────────────────────────
         {"re": r"\bresults?\b.*\bdiscussion",               "role": "discussion", "priority": 90},
         {"re": r"\bdiscussion\b.*\bresults?",               "role": "discussion", "priority": 90},
         {"re": r"\b(societal|broader|ethical)\b.*\b(impact|implications?|considerations?)\b", "role": "discussion", "priority": 50},
         {"re": r"\bimplications?\b",                        "role": "discussion", "priority": 30},
 
+        # ── conclusion ────────────────────────────────────────────
+        {"re": r"\bdiscussion\b.*\bconclusion",             "role": "conclusion", "priority": 92},
+        {"re": r"\bconclusion\b.*\bdiscussion",             "role": "conclusion", "priority": 92},
         {"re": r"\bconclusions?\b.*\bfuture",               "role": "conclusion", "priority": 95},
         {"re": r"\bsummary\s+and\s+(outlook|conclusions?|future)", "role": "conclusion", "priority": 90},
         {"re": r"\bconcluding\s+(remarks?|discussion|thoughts)", "role": "conclusion", "priority": 85},
         {"re": r"\blessons?\s+learned",                     "role": "conclusion", "priority": 45},
         {"re": r"\btakeaways?\b",                           "role": "conclusion", "priority": 45},
 
+        # ── limitations ───────────────────────────────────────────
         {"re": r"\bthreats?\s+to\s+validity",               "role": "limitations", "priority": 85},
 
+        # ── appendix ──────────────────────────────────────────────
+        # Single-letter: "A. THEORETICAL GROUNDING", "B. Foo"
+        {"re": r"^[A-Z]\.\s+\w",                            "role": "appendix", "priority": 25},
+        # Roman numeral: "II. Datacollection", "IV. Foo"
+        {"re": r"^(I|II|III|IV|V|VI|VII|VIII|IX|X)\.\s+\w", "role": "appendix", "priority": 22},
         {"re": r"\badditional\s+(experiments?|results?|analysis|details)", "role": "appendix", "priority": 35},
         {"re": r"\bsupplementary\b",                        "role": "appendix", "priority": 30},
         {"re": r"\bproofs?\b",                              "role": "appendix", "priority": 30},
         {"re": r"^[a-z]\.\s+\w",                            "role": "appendix", "priority": 20},
 
+        # ── experiment ────────────────────────────────────────────
         {"re": r"\bbenchmark",                              "role": "experiment", "priority": 40},
         {"re": r"\bdataset",                                "role": "experiment", "priority": 40},
 
+        # ── metadata ──────────────────────────────────────────────
         {"re": r"\breproducibility\b",                      "role": "metadata", "priority": 40},
         {"re": r"\bdata\s+statement",                       "role": "metadata", "priority": 40},
     ],
@@ -227,6 +259,47 @@ _NUMBERING = re.compile(
     re.IGNORECASE | re.VERBOSE,
 )
 
+def _unmerge_heading(heading: str) -> str:
+    """Insert spaces in merged words produced by pypdf.
+
+    Handles:
+      - CamelCase: "AttentionMechanism" → "Attention Mechanism"
+      - All-caps fused with known IMRaD words:
+        "EXPERIMENTALSETUP" → "EXPERIMENTAL SETUP"
+        "DATACOLLECTION" → "DATA COLLECTION"
+    """
+    if not heading:
+        return heading
+    if heading.count(" ") >= 3:
+        return heading
+
+    h = heading
+
+    # 1. CamelCase splits
+    h = re.sub(r"([a-z])([A-Z])", r"\1 \2", h)
+    h = re.sub(r"([A-Z]{2,})([A-Z][a-z])", r"\1 \2", h)
+
+    # 2. All-caps: insert spaces at known word boundaries
+    KNOWN_WORDS = sorted({
+        "EXPERIMENTAL", "EXPERIMENTS", "EXPERIMENT",
+        "EXPERIMENTAL SETUP", "SETUP",
+        "ANALYSIS", "ADOPTION", "COLLECTION",
+        "PROCESSING", "PROCESS", "RESULTS", "RESULT",
+        "DISCUSSION", "CONCLUSION", "METHOD", "METHODS",
+        "BACKGROUND", "INTRODUCTION", "RELATED", "WORK",
+        "GROUNDING", "THEORETICAL", "SPECTRAL", "ROUTING",
+        "QUERY", "ADAPTIVE", "SPARSE", "ATTENTION",
+        "DATACOLLECTION", "DATASETUP",
+    }, key=len, reverse=True)
+
+    for word in KNOWN_WORDS:
+        if word in h and len(h) > len(word) + 2:
+            h = h.replace(word, f" {word} ", 1)
+
+    return " ".join(h.split())
+
+
+# Add at top of file, near other helpers
 
 def normalize_header(raw: str) -> str:
     h = raw.strip()
@@ -251,14 +324,16 @@ class SectionRoleMapper:
         )
 
     def classify(self, raw_header: str) -> dict[str, Any]:
+        raw_header = _unmerge_heading(raw_header)         # NEW
         h = normalize_header(raw_header)
+    
         if not h:
             return self._result("other", "fallback")
         for role, alias_set in self.aliases.items():
             if h in alias_set:
                 return self._result(role, "exact")
         for regex, role, _ in self.patterns:
-            if regex.search(h):
+            if regex.search(raw_header.lower()):
                 return self._result(role, "pattern")
         return self._result("other", "fallback")
 

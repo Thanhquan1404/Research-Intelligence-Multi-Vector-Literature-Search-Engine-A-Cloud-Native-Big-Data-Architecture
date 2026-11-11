@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Step 4 — v0.3 JSON + quality gate + event stream.
+"""Step 4 — v0.3 JSON + quality gate + POST-FILTERS + events. v1.9
+
+v1.9 additions:
+  - --reprocess-all: re-parse every paper in data/arxiv_processing/ from cached PDFs
+  - _post_filter_garbage: now filters affiliation and appendix-aware headings
+  - _find_raw_pdf: locates raw PDF for a given arxiv_id
 
 Usage:
-    python process_arxiv.py                     # normal run (emits events)
-    python process_arxiv.py --inspect <id>      # role tree for one paper
-    python process_arxiv.py --dump-unknowns     # all `other` headings
+    python process_arxiv.py                     # process current access_log
+    python process_arxiv.py --reprocess-all     # re-parse ALL cached papers
+    python process_arxiv.py --inspect <id>
+    python process_arxiv.py --dump-unknowns
 """
 from __future__ import annotations
 
@@ -12,7 +18,6 @@ import csv
 import json
 import re
 import sys
-import time
 import traceback
 from collections import Counter
 from datetime import datetime, timezone
@@ -31,12 +36,10 @@ from arxiv_ingest import (
     extract_references_raw, partition_sections,
     extract_abstract_from_pdf_text,
 )
-from events import Emitter
 
 
 CORE_GROUPS     = {"background", "method", "result", "conclusion"}
 REQUIRED_GROUPS = {"background", "method", "result", "conclusion"}
-
 
 _SIGNATURE_PATTERNS = {
     "background": [r"introduction", r"related\s+work", r"background",
@@ -51,6 +54,15 @@ _SIGNATURE_PATTERNS = {
                    r"reflections?", r"future\s+work", r"concluding"],
 }
 
+_AFFILIATION_STARTS = (
+    "department of ", "department", "university of ", "university",
+    "school of ", "faculty of ", "college of ", "institute of ",
+    "laboratory of ", "center for ", "centre for ",
+)
+
+_APPENDIX_LETTER = re.compile(r"^[A-Z]\.\s+\w")
+_APPENDIX_ROMAN  = re.compile(r"^(I|II|III|IV|V|VI|VII|VIII|IX|X)\.\s+\w")
+
 
 def walk_sections(body: dict[str, Any]) -> Iterator[dict[str, Any]]:
     for node in body.values():
@@ -58,7 +70,82 @@ def walk_sections(body: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield from walk_sections(node.get("subsections", {}))
 
 
-# ── quality gate ────────────────────────────────────────────────────────
+# ── HARD POST-FILTERS ──────────────────────────────────────────
+def _post_filter_abstract(doc: dict[str, Any]) -> int:
+    if not doc["front_matter"]["abstract"].get("knowledge", "").strip():
+        return 0
+    removed = 0
+    for key in list(doc["body"].keys()):
+        heading = doc["body"][key].get("heading", key)
+        h = re.sub(r"^[\divxlc]+\.\s*", "", heading.lower().strip())
+        if h.startswith("abstract"):
+            del doc["body"][key]
+            removed += 1
+    return removed
+
+
+_TABLE_ROW = re.compile(r"^\d+\s+[A-Z][A-Za-z0-9]*\s*[\(,]")
+_SENTENCE_END = re.compile(r"\.\s+[A-Z]")
+
+
+def _is_definitely_garbage_heading(heading: str) -> bool:
+    """Conservative: only catches unambiguously-not-heading cases."""
+    if not heading or len(heading) < 2:
+        return True
+
+    # Appendix prefixes are legitimate
+    if _APPENDIX_LETTER.match(heading): return False
+    if _APPENDIX_ROMAN.match(heading):  return False
+
+    # Affiliations
+    hl = heading.lower().strip()
+    if hl.startswith(_AFFILIATION_STARTS): return True
+    if "university" in hl or "department of" in hl:
+        if hl.endswith((" and", " with", " for", " of")):
+            return True
+
+    # Table rows: "5 H9 (transfer, 2"
+    if _TABLE_ROW.match(heading): return True
+    if heading[:1].isdigit() and ("(" in heading or ")" in heading) and "," in heading:
+        return True
+
+    # ALL-CAPS single word 3–8 chars, not known
+    words = heading.split()
+    if len(words) == 1 and heading.isupper() and 3 <= len(heading) <= 8:
+        known = {"abstract", "appendix", "references", "introduction"}
+        if heading.lower() not in known:
+            return True
+
+    # Collapsed multi-word heading: "ETHICSSTATEMENT", "TERACTIONSTRUCTURE"
+    if len(words) == 1 and len(heading) > 10 and sum(c.isupper() for c in heading) > len(heading) * 0.6:
+        return True
+
+    # Sentence fragment (long, ends with letter, contains ". ")
+    if _SENTENCE_END.search(heading) and len(heading) > 40:
+        return True
+
+    return False
+
+
+def _post_filter_garbage(doc: dict[str, Any]) -> int:
+    removed = 0
+    for key in list(doc["body"].keys()):
+        node = doc["body"][key]
+        heading = node.get("heading", key)
+        if _is_definitely_garbage_heading(heading):
+            del doc["body"][key]
+            removed += 1
+    return removed
+
+
+def _apply_post_filters(doc: dict[str, Any], arxiv_id: str) -> None:
+    n_abs = _post_filter_abstract(doc)
+    n_garb = _post_filter_garbage(doc)
+    if n_abs or n_garb:
+        print(f"    [post-filter] {arxiv_id}: -{n_abs} abstract, -{n_garb} garbage")
+
+
+# ── quality gate ────────────────────────────────────────────────
 def evaluate_quality(doc, sections_flat, full_text) -> dict[str, Any]:
     reasons: list[str] = []
     total_chars = len(full_text)
@@ -146,15 +233,14 @@ def evaluate_quality(doc, sections_flat, full_text) -> dict[str, Any]:
 
 def _gate(status: str, reasons: list[str], **metrics) -> dict[str, Any]:
     return {
-        "status": status,
-        "validation_reasons": reasons,
+        "status": status, "validation_reasons": reasons,
         "metrics": metrics,
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
-# ── per-paper processing ────────────────────────────────────────────────
-def process_one(entry, meta, mapper, emitter: Emitter, t0: float) -> dict[str, Any]:
+# ── per-paper processing ────────────────────────────────────────
+def process_one(entry, meta, mapper: SectionRoleMapper) -> dict[str, Any]:
     arxiv_id = entry.get("native_id", "")
     doc_id = f"arxiv_{arxiv_id}"
     out_dir = ARXIV_PROCESS_DIR / arxiv_id
@@ -166,28 +252,23 @@ def process_one(entry, meta, mapper, emitter: Emitter, t0: float) -> dict[str, A
         "status": "quarantined", "reasons": [], "out_dir": str(out_dir),
     }
 
-    def fail(reason: str) -> dict[str, Any]:
-        result["reasons"] = [reason]
-        _write_gate(out_dir, _gate("quarantined", [reason]))
-        emitter.emit("paper.completed", doc_id=doc_id,
-                     status="quarantined", reasons=[reason],
-                     duration_s=round(time.time() - t0, 2))
-        return result
-
     if entry.get("error"):
-        return fail(f"INGEST_FAILED: {entry['error']}")
+        result["reasons"] = [f"INGEST_FAILED: {entry['error']}"]
+        _write_gate(out_dir, _gate("quarantined", result["reasons"]))
+        return result
 
     pdf_path = Path(entry["raw_path"]) if entry.get("raw_path") else None
     if not pdf_path or not pdf_path.exists():
-        return fail("PDF_MISSING")
+        result["reasons"] = ["PDF_MISSING"]
+        _write_gate(out_dir, _gate("quarantined", result["reasons"]))
+        return result
 
     try:
         sections, full_text = extract_sections_from_pdf(pdf_path)
     except Exception as exc:
-        return fail(f"PDF_PARSE_ERROR: {type(exc).__name__}: {exc}")
-
-    emitter.emit("paper.fetch.completed", doc_id=doc_id,
-                 chars=len(full_text), status="ok")
+        result["reasons"] = [f"PDF_PARSE_ERROR: {type(exc).__name__}: {exc}"]
+        _write_gate(out_dir, _gate("quarantined", result["reasons"]))
+        return result
 
     body_sections, refs_from_tree = partition_sections(sections, mapper)
     references_raw = refs_from_tree or extract_references_raw(full_text)
@@ -205,15 +286,13 @@ def process_one(entry, meta, mapper, emitter: Emitter, t0: float) -> dict[str, A
             sections=body_sections, references_raw=references_raw,
         )
         resolve_tree(doc["body"], mapper)
+        _apply_post_filters(doc, arxiv_id)
         gate = evaluate_quality(doc, body_sections, full_text)
         doc["quality_gate"] = gate
     except Exception as exc:
         tb = traceback.format_exc(limit=2)
         result["reasons"] = [f"TREE_BUILD_FAILED: {type(exc).__name__}: {exc}"]
         _write_gate(out_dir, _gate("quarantined", result["reasons"], traceback=tb))
-        emitter.emit("paper.completed", doc_id=doc_id,
-                     status="quarantined", reasons=result["reasons"],
-                     duration_s=round(time.time() - t0, 2))
         return result
 
     (out_dir / "v0.3.json").write_text(
@@ -221,15 +300,6 @@ def process_one(entry, meta, mapper, emitter: Emitter, t0: float) -> dict[str, A
     _write_gate(out_dir, gate)
 
     m = gate["metrics"]
-    emitter.emit("paper.sections.extracted", doc_id=doc_id,
-                 count=m.get("body_sections", 0),
-                 body_chars=m.get("body_chars", 0))
-    emitter.emit("paper.gate.evaluated", doc_id=doc_id,
-                 status=gate["status"],
-                 reasons=gate["validation_reasons"],
-                 groups=m.get("sections_by_group", {}))
-
-    duration = round(time.time() - t0, 2)
     result.update({
         "status": gate["status"],
         "reasons": gate["validation_reasons"],
@@ -238,9 +308,6 @@ def process_one(entry, meta, mapper, emitter: Emitter, t0: float) -> dict[str, A
         "sections_by_group": m.get("sections_by_group", {}),
         "imrad_compliant": m.get("imrad_compliant", False),
     })
-    emitter.emit("paper.completed", doc_id=doc_id,
-                 status=gate["status"], reasons=gate["validation_reasons"],
-                 duration_s=duration)
     return result
 
 
@@ -249,19 +316,16 @@ def _write_gate(out_dir: Path, gate) -> None:
         json.dumps(gate, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-# ── summary ─────────────────────────────────────────────────────────────
 def _write_summary(results) -> None:
     counts = {"accepted": 0, "flagged": 0, "quarantined": 0}
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-
     summary = {
         "processed_at": datetime.now(timezone.utc).isoformat(),
         "total": len(results), "counts": counts, "papers": results,
     }
     ARXIV_SUMMARY_JSON.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-
     with ARXIV_SUMMARY_CSV.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(
             fh, fieldnames=["arxiv_id", "doc_id", "status", "reasons",
@@ -277,7 +341,70 @@ def _write_summary(results) -> None:
             })
 
 
-# ── diagnostics ─────────────────────────────────────────────────────────
+# ── REPROCESS-ALL: re-parse every paper from cached PDFs ───────
+def _find_raw_pdf(arxiv_id: str) -> Path | None:
+    for pat in (f"arxiv_{arxiv_id}_*.pdf", f"*{arxiv_id}*.pdf"):
+        matches = sorted(RAW_DIR.glob(pat))
+        if matches:
+            return matches[0]
+    return None
+
+
+def reprocess_all() -> int:
+    if not ARXIV_PROCESS_DIR.exists():
+        print(f"✗ {ARXIV_PROCESS_DIR} not found.")
+        return 1
+
+    paper_dirs = sorted([p for p in ARXIV_PROCESS_DIR.iterdir() if p.is_dir()])
+    entries: list[dict[str, Any]] = []
+    skipped = 0
+    for pd in paper_dirs:
+        aid = pd.name
+        pdf_path = _find_raw_pdf(aid)
+        if not pdf_path:
+            print(f"  [skip] {aid}: no raw PDF in {RAW_DIR}")
+            skipped += 1
+            continue
+        title = ""
+        old = pd / "v0.3.json"
+        if old.exists():
+            try:
+                title = json.loads(old.read_text())["front_matter"]["title"]
+            except Exception:
+                pass
+        entries.append({"source": "arxiv", "native_id": aid,
+                        "raw_path": str(pdf_path), "title": title})
+
+    if not entries:
+        print(f"No papers to reprocess (skipped {skipped}).")
+        return 0
+
+    print(f"\n=== Reprocessing {len(entries)} arXiv paper(s) from cached PDFs ===")
+    if skipped:
+        print(f"    ({skipped} skipped — PDF not found)")
+
+    mapper = SectionRoleMapper()
+    results: list[dict[str, Any]] = []
+    for i, entry in enumerate(entries, start=1):
+        # pass empty meta → falls back to PDF-extracted abstract/title
+        r = process_one(entry, {}, mapper)
+        results.append(r)
+        mark = {"accepted": "✓ ACCEPTED", "flagged": "⚠ FLAGGED",
+                "quarantined": "✗ QUARANTINED"}[r["status"]]
+        reason = f" ({', '.join(r['reasons'])})" if r["reasons"] else ""
+        print(f"  [{i}/{len(entries)}] {entry['native_id']:20} {mark}"
+              f"  {r.get('n_sections', 0):>2} sections, "
+              f"{r.get('total_chars', 0):>7} chars{reason}")
+
+    _write_summary(results)
+    counts = {s: sum(1 for r in results if r["status"] == s)
+              for s in ("accepted", "flagged", "quarantined")}
+    print(f"\nSummary: {counts['accepted']} accepted · "
+          f"{counts['flagged']} flagged · {counts['quarantined']} quarantined")
+    return 0 if counts["quarantined"] == 0 else 1
+
+
+# ── misc entrypoints ────────────────────────────────────────────
 def dump_unknowns() -> int:
     unknown: Counter = Counter()
     for paper_dir in ARXIV_PROCESS_DIR.iterdir():
@@ -309,11 +436,9 @@ def inspect(arxiv_id: str) -> int:
         sr = node.get("section_role") or {}
         pad = "  " * depth
         n = len(node.get("knowledge", ""))
-        flag = "  ⚠" if n == 0 else ""
         print(f"{pad}{node.get('heading','')!r:60}  "
               f"role={sr.get('canonical_role','-'):15} "
-              f"group={sr.get('role_group','-'):12} "
-              f"by={sr.get('matched_by','-'):10} {n:>6}c{flag}")
+              f"group={sr.get('role_group','-'):12} {n:>6}c")
         for sub in node.get("subsections", {}).values():
             walk(sub, depth + 1)
 
@@ -324,30 +449,24 @@ def inspect(arxiv_id: str) -> int:
     return 0
 
 
-# ── entry point ─────────────────────────────────────────────────────────
 def main() -> int:
-    if len(sys.argv) > 1 and sys.argv[1] == "--inspect":
-        if len(sys.argv) < 3:
-            print("Usage: python process_arxiv.py --inspect <arxiv_id>"); return 1
-        return inspect(sys.argv[2])
-    if len(sys.argv) > 1 and sys.argv[1] == "--dump-unknowns":
-        return dump_unknowns()
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "--inspect" and len(sys.argv) > 2:
+            return inspect(sys.argv[2])
+        if sys.argv[1] == "--reprocess-all":
+            return reprocess_all()
+        if sys.argv[1] == "--dump-unknowns":
+            return dump_unknowns()
 
     log_path = RAW_DIR / "access_log.json"
     if not log_path.exists():
-        print(f"✗ {log_path} not found — run access_url.py first."); return 1
-
+        print(f"✗ {log_path} not found."); return 1
     log = json.loads(log_path.read_text(encoding="utf-8"))
     arxiv_entries = [e for e in log if e.get("source") == "arxiv"]
     if not arxiv_entries:
         print("No arXiv entries in access log."); return 0
 
-    emitter = Emitter(run_id=datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S"))
-    emitter.emit("run.started", total=len(arxiv_entries))
-
     print(f"\n=== Processing {len(arxiv_entries)} arXiv paper(s) ===")
-    print(f"[event log] {emitter.path}")
-
     meta = fetch_arxiv_metadata_batch([e["native_id"] for e in arxiv_entries])
     mapper = SectionRoleMapper()
     results: list[dict[str, Any]] = []
@@ -355,10 +474,7 @@ def main() -> int:
     for i, entry in enumerate(arxiv_entries, start=1):
         aid = entry["native_id"]
         m = meta.get(aid, {})
-        t0 = time.time()
-        emitter.emit("paper.discovered", doc_id=f"arxiv_{aid}",
-                     title=m.get("title", "") or entry.get("title", ""))
-        r = process_one(entry, m, mapper, emitter, t0)
+        r = process_one(entry, m, mapper)
         results.append(r)
         mark = {"accepted": "✓ ACCEPTED", "flagged": "⚠ FLAGGED",
                 "quarantined": "✗ QUARANTINED"}[r["status"]]
@@ -370,12 +486,8 @@ def main() -> int:
     _write_summary(results)
     counts = {s: sum(1 for r in results if r["status"] == s)
               for s in ("accepted", "flagged", "quarantined")}
-    emitter.emit("run.completed", counts=counts, total=len(results))
-    emitter.close()
-
     print(f"\nSummary: {counts['accepted']} accepted · "
           f"{counts['flagged']} flagged · {counts['quarantined']} quarantined")
-    print(f"Report → {ARXIV_SUMMARY_JSON}")
     return 0 if counts["quarantined"] == 0 else 1
 
 

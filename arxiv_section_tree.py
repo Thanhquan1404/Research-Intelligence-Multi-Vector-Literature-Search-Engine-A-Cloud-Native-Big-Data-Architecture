@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
-"""Build the v0.3 nested-map JSON for an arXiv paper.
+"""Build the v0.3.2 nested-map JSON for an arXiv paper.
 
-Input is a list of (level, heading, content) tuples, where level follows
-LaTeX convention:
-    0 = abstract / front matter
-    1 = \\section
-    2 = \\subsection
-    3 = \\subsubsection
-    -1 = references
-    -2 = appendix
-
-This mirrors what a LaTeX parser such as latex2json produces[reference:3]:
-sections become semantic tokens, and hierarchy is reconstructed from
-\\section / \\subsection / \\subsubsection nesting.
+v0.3.2 vs v0.3.1:
+  - _is_abstract_heading: fuzzy match (handles "ABSTRACT", "1. Abstract",
+    "Abstract and Keywords", zero-width chars, trailing periods)
+  - Post-pass: recursively removes any abstract-like subtree when
+    front_matter.abstract is populated — belt-and-suspenders vs FIX 1
 """
 from __future__ import annotations
 
@@ -20,11 +13,9 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 
-# ── 1. Input shape ───────────────────────────────────────────────────
 @dataclass
 class Section:
     level: int
@@ -33,12 +24,11 @@ class Section:
     subsections: list["Section"] = field(default_factory=list)
 
 
-# ── 2. Numbering regex (arXiv LaTeX headers) ────────────────────────
 _NUMBERING = re.compile(
     r"""^\s*
         (?:
-            \d+(?:\.\d+)*\.?          |   # 1, 2.1, 3.1.4
-            [IVXLC]+\.?                    # I, IV.
+            \d+(?:\.\d+)*\.?          |
+            [IVXLC]+\.?
         )
         [\s.:)\-]+
     """,
@@ -47,15 +37,89 @@ _NUMBERING = re.compile(
 
 
 def strip_numbering(heading: str) -> str:
-    """Return the heading without its section number."""
     return _NUMBERING.sub("", heading).strip()
 
 
-def build_tree(flat: list[Section]) -> list[Section]:
-    """Turn a flat pre-order list into a proper nested tree.
+# ── abstract detection (much more lenient) ─────────────────────
+_ZW_CHARS = re.compile(r"[\u200b-\u200f\u2028-\u202f\ufeff]")
 
-    latex2json does this by tracking a stack of parent sections[reference:4].
-    """
+
+def _is_abstract_heading(heading: str) -> bool:
+    h = _ZW_CHARS.sub("", heading)
+    h = strip_numbering(h)
+    h = h.strip().strip(".:-—–").lower()
+    if not h:
+        return False
+    if h in {"abstract", "abstract and keywords"}:
+        return True
+    if h.startswith("abstract ") or h.startswith("abstract(") or h.startswith("abstract:"):
+        return True
+    if h.endswith(" abstract"):
+        return True
+    return False
+
+
+# ── inline table extraction (from v0.3.1) ──────────────────────
+_TABLE_ROW_MIN_LEN = 40
+_TABLE_ROW_MIN_DIGITS_RATIO = 0.15
+_TABLE_ROW_MIN_CELLS = 4
+_TABLE_BLOCK_MIN_ROWS = 3
+
+
+def _is_table_row(line: str) -> bool:
+    s = line.strip()
+    if len(s) < _TABLE_ROW_MIN_LEN:
+        return False
+    digits = sum(c.isdigit() for c in s)
+    if digits / len(s) < _TABLE_ROW_MIN_DIGITS_RATIO:
+        return False
+    cells = [c for c in re.split(r"\s{2,}", s) if c.strip()]
+    return len(cells) >= _TABLE_ROW_MIN_CELLS
+
+
+def _extract_tables_from_text(text: str) -> tuple[str, list[dict]]:
+    if not text:
+        return text, []
+    lines = text.split("\n")
+    clean: list[str] = []
+    tables: list[dict] = []
+    buffer: list[str] = []
+
+    def flush() -> None:
+        nonlocal buffer
+        if len(buffer) >= _TABLE_BLOCK_MIN_ROWS:
+            tables.append({
+                "id": f"table_{len(tables) + 1}",
+                "type": "table",
+                "format": "text",
+                "row_count": len(buffer),
+                "content": "\n".join(buffer),
+            })
+            clean.append(f"[TABLE_{len(tables)}]")
+        else:
+            clean.extend(buffer)
+        buffer = []
+
+    for line in lines:
+        if _is_table_row(line):
+            buffer.append(line)
+        else:
+            flush()
+            clean.append(line)
+    flush()
+    return "\n".join(clean), tables
+
+
+def _count_tables(body: dict) -> int:
+    total = 0
+    for n in body.values():
+        total += len(n.get("assets", []))
+        total += _count_tables(n.get("subsections", {}))
+    return total
+
+
+# ── tree building ───────────────────────────────────────────────
+def build_tree(flat: list[Section]) -> list[Section]:
     roots: list[Section] = []
     stack: list[Section] = []
     for node in flat:
@@ -69,31 +133,36 @@ def build_tree(flat: list[Section]) -> list[Section]:
     return roots
 
 
-# ── 3. JSON node builder ────────────────────────────────────────────
 def section_to_json(node: Section, *, id_prefix: str = "sec") -> tuple[str, dict]:
-    """Return (heading_key, json_node) recursively."""
     key = node.heading.strip() or f"Untitled {id_prefix}"
-    child_ids: list[str] = []
     subsections_json: dict[str, dict] = {}
-
     for i, child in enumerate(node.subsections, start=1):
-        child_key, child_json = section_to_json(
-            child, id_prefix=f"{id_prefix}_{i}"
-        )
+        child_key, child_json = section_to_json(child, id_prefix=f"{id_prefix}_{i}")
         subsections_json[child_key] = child_json
-        child_ids.append(child_json["id"])
-
+    clean_text, tables = _extract_tables_from_text(node.content.strip())
     return key, {
         "id": id_prefix,
         "heading": node.heading.strip(),
         "level": node.level,
-        "knowledge": node.content.strip(),
-        "assets": [],                 # filled by a later extraction pass
+        "knowledge": clean_text,
+        "assets": tables,
         "subsections": subsections_json,
     }
 
 
-# ── 4. Top-level document assembler ─────────────────────────────────
+# ── post-pass: recursively remove abstract subtrees ────────────
+def _remove_abstract_subtrees(body: dict[str, dict]) -> dict[str, dict]:
+    cleaned: dict[str, dict] = {}
+    for key, node in body.items():
+        heading = node.get("heading", key)
+        if _is_abstract_heading(heading):
+            continue
+        node["subsections"] = _remove_abstract_subtrees(node.get("subsections", {}))
+        cleaned[key] = node
+    return cleaned
+
+
+# ── main builder ───────────────────────────────────────────────
 def build_arxiv_json(
     *,
     doc_id: str,
@@ -105,23 +174,27 @@ def build_arxiv_json(
     references_raw: str = "",
     appendix_sections: list[Section] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the full v0.3 record for one arXiv paper."""
-
     tree = build_tree(sections)
+
+    abstract_filled = len((abstract or "").strip()) >= 100
     body: dict[str, dict] = {}
-    for i, node in enumerate(tree, start=1):
-        key, node_json = section_to_json(node, id_prefix=f"sec_{i}")
+    body_counter = 0
+    for node in tree:
+        if abstract_filled and _is_abstract_heading(node.heading):
+            continue
+        body_counter += 1
+        key, node_json = section_to_json(node, id_prefix=f"sec_{body_counter}")
         body[key] = node_json
+
+    # Belt-and-suspenders: remove any abstract-like subtree that slipped through
+    if abstract_filled:
+        body = _remove_abstract_subtrees(body)
 
     back_matter: dict[str, Any] = {}
     if references_raw:
         back_matter["References"] = {
-            "id": "sec_ref",
-            "heading": "References",
-            "level": -1,
-            "knowledge": references_raw.strip(),
-            "assets": [],
-            "subsections": {},
+            "id": "sec_ref", "heading": "References", "level": -1,
+            "knowledge": references_raw.strip(), "assets": [], "subsections": {},
         }
     if appendix_sections:
         appendix_tree = build_tree(appendix_sections)
@@ -130,17 +203,13 @@ def build_arxiv_json(
             key, node_json = section_to_json(node, id_prefix=f"sec_A{i}")
             appendix_json[key] = node_json
         back_matter["Appendix"] = {
-            "id": "sec_appendix",
-            "heading": "Appendix",
-            "level": -2,
-            "knowledge": "",
-            "assets": [],
-            "subsections": appendix_json,
+            "id": "sec_appendix", "heading": "Appendix", "level": -2,
+            "knowledge": "", "assets": [], "subsections": appendix_json,
         }
 
     return {
         "doc_id": doc_id,
-        "schema_version": "0.3.0-arxiv",
+        "schema_version": "0.3.2-arxiv",
         "source": "arxiv",
         "ingested_at": datetime.now(timezone.utc).isoformat(),
         "front_matter": {
@@ -150,12 +219,9 @@ def build_arxiv_json(
                 for i, name in enumerate(authors, start=1)
             ],
             "abstract": {
-                "id": "sec_0",
-                "heading": "Abstract",
-                "level": 0,
-                "knowledge": abstract.strip(),
-                "assets": [],
-                "subsections": {},
+                "id": "sec_0", "heading": "Abstract", "level": 0,
+                "knowledge": (abstract or "").strip(),
+                "assets": [], "subsections": {},
             },
             "primary_category": primary_category,
         },
@@ -167,48 +233,7 @@ def build_arxiv_json(
             "counts": {
                 "sections": len(tree),
                 "subsections": sum(len(n.subsections) for n in tree),
+                "tables_extracted": _count_tables(body),
             },
         },
     }
-
-
-# ── 5. Demo ─────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    # Illustrative arXiv-style section stream. In production this comes
-    # from a LaTeX parser reading the arXiv source tarball.
-    flat = [
-        Section(1, "1. Introduction", "Recent advances in LLMs have enabled..."),
-        Section(1, "2. Related Work",
-                "Evolutionary algorithms have long been applied..."),
-        Section(2, "2.1 Evolutionary Algorithms", "..."),
-        Section(2, "2.2 LLM-Guided Search", "..."),
-        Section(1, "3. SwarmEvolve Architecture",
-                "We formulate the evolutionary optimization loop..."),
-        Section(2, "3.1 Problem Formulation",
-                "Let P be the candidate pool of programs..."),
-        Section(2, "3.2 Latent Agent Swarm Communication",
-                "To prevent communication bottlenecks..."),
-        Section(1, "4. Experiments and Results",
-                "We evaluate on symbolic discovery and code synthesis..."),
-        Section(2, "4.1 Benchmark Setup",
-                "All runs utilize 8x H100 GPUs..."),
-        Section(2, "4.2 Comparative Performance",
-                "Table 1 compares SwarmEvolve against baselines..."),
-        Section(1, "5. Conclusion",
-                "In this work, we demonstrated..."),
-    ]
-
-    doc = build_arxiv_json(
-        doc_id="arxiv_2611.08483v1",
-        title="SwarmEvolve: Latent Agent Swarms for Evolutionary Discovery",
-        authors=["Qile Jiang", "George Em Karniadakis"],
-        abstract="LLM-guided evolutionary search uses AI agents...",
-        primary_category="cs.AI",
-        sections=flat,
-        references_raw="1. Brown et al. (2020). Language models are few-shot learners...",
-    )
-
-    Path("arxiv_2611_08483v1.json").write_text(
-        json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    print(json.dumps(doc, indent=2)[:2000])
