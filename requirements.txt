@@ -1,0 +1,6 @@
+pypdf>=7.0.0
+requests>=2.34.0
+pydantic>=2.14.0
+rich>=15.0.0
+fastapi>=0.162.0
+uvicorn>=0.54.0
