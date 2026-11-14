@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from domain.models import Section
-from domain.section_roles import (
+from src.domain.entities.hierarchical_paper_section import Section
+from src.domain.services.imrad_section_role_classifier import (
     SectionRoleMapper,
     normalize_header,
     partition_sections,

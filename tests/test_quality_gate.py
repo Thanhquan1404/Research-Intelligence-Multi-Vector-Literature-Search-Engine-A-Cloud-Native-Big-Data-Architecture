@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import unittest
 
-from domain.models import Section
-from domain.quality_gate import (
+from src.domain.entities.hierarchical_paper_section import Section
+from src.domain.services.arxiv_document_quality_auditor import audit_fresh_document
+from src.domain.services.arxiv_quality_gate_evaluator import (
     apply_post_filters,
-    audit_fresh_document,
     evaluate_quality,
     is_definitely_garbage_heading,
 )
-from domain.section_roles import SectionRoleMapper, resolve_tree
-from domain.section_tree import build_arxiv_json
+from src.domain.services.arxiv_section_tree_builder import build_arxiv_json
+from src.domain.services.imrad_section_role_classifier import (
+    SectionRoleMapper,
+    resolve_tree,
+)
 
 
 def _make_imrad_doc() -> tuple[dict, list[Section], str]:

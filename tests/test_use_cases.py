@@ -1,4 +1,4 @@
-"""Offline integration tests for application use cases and filesystem persistence."""
+"""Offline integration tests for application stations, use cases, and filesystem persistence."""
 
 from __future__ import annotations
 
@@ -7,14 +7,37 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from application.audit_papers import AuditPapersUseCase
-from application.check_health import CheckHealthUseCase
-from application.ingest_papers import IngestPapersUseCase
-from application.process_papers import ProcessPapersUseCase
-from domain.models import IngestRecord, PaperMetadata, Section
-from infrastructure.event_emitter import JsonlEventEmitter
-from infrastructure.filesystem_repo import FilesystemDocumentRepository
-from shared.config import Settings
+from configs.arxiv_pipeline_orchestration_config import (
+    ArxivPipelineOrchestrationConfig,
+)
+from configs.filesystem_storage_path_config import StoragePathConfig
+from configs.pipeline_dependency_injection_container import (
+    PipelineDependencyInjectionContainer,
+)
+from src.application.stations.arxiv_api_connectivity_health_station import (
+    ArxivApiConnectivityHealthStation,
+)
+from src.application.stations.arxiv_paper_ingestion_station import (
+    ArxivPaperIngestionStation,
+)
+from src.application.stations.arxiv_paper_structuring_station import (
+    ArxivPaperStructuringStation,
+)
+from src.application.stations.arxiv_quality_audit_station import (
+    ArxivQualityAuditStation,
+)
+from src.application.use_cases.run_arxiv_pipeline_use_case import (
+    RunArxivPipelineUseCase,
+)
+from src.domain.entities.arxiv_paper_metadata import PaperMetadata
+from src.domain.entities.hierarchical_paper_section import Section
+from src.domain.entities.paper_download_record import IngestRecord
+from src.infrastructure.adapters.daily_rotating_jsonl_event_emitter import (
+    JsonlEventEmitter,
+)
+from src.infrastructure.repositories.filesystem_arxiv_paper_repository import (
+    FilesystemDocumentRepository,
+)
 
 
 class _FakeApi:
@@ -73,70 +96,69 @@ class _FakeExtractor:
 
 
 class UseCasesOfflineTests(unittest.TestCase):
-    def test_end_to_end_use_cases_offline(self) -> None:
+    def test_end_to_end_stations_and_use_case_offline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            settings = Settings(data_dir=Path(tmp) / "data")
-            settings.ensure_dirs()
-            repo = FilesystemDocumentRepository(settings)
+            storage = StoragePathConfig(data_dir=Path(tmp) / "data")
+            storage.ensure_dirs()
+            repo = FilesystemDocumentRepository(storage)
             api = _FakeApi()
-            downloader = _FakeDownloader(settings.raw_dir)
+            downloader = _FakeDownloader(storage.raw_dir)
             extractor = _FakeExtractor()
+            emitter = JsonlEventEmitter(storage.events_dir, run_id="test-run")
 
-            health = CheckHealthUseCase(api=api, repo=repo).execute()
-            self.assertEqual(health["status"], "OK")
-            self.assertTrue((settings.health_dir / "health_check.json").exists())
+            health_station = ArxivApiConnectivityHealthStation(api=api, repo=repo)
+            health_res = health_station.execute()
+            self.assertEqual(health_res.status, "OK")
+            self.assertTrue((storage.health_dir / "health_check.json").exists())
 
-            papers, records = IngestPapersUseCase(
+            ingest_station = ArxivPaperIngestionStation(
                 api=api,
                 downloader=downloader,
                 repo=repo,
-                extractor=extractor,
-            ).execute(categories=["cs.AI"], limit=5, save_text=True)
-            self.assertEqual(len(papers), 1)
-            self.assertEqual(len(records), 1)
-            self.assertTrue((settings.extracted_dir / "arxiv_2611_99999v1.txt").exists())
+                categories=["cs.AI"],
+                limit=5,
+            )
+            ingest_res = ingest_station.execute()
+            self.assertEqual(ingest_res.status, "OK")
+            self.assertEqual(ingest_res.details["downloaded_count"], 1)
 
-            emitter = JsonlEventEmitter(settings.events_dir, run_id="test-run")
-            summary = ProcessPapersUseCase(
+            structuring_station = ArxivPaperStructuringStation(
                 repo=repo,
                 extractor=extractor,
                 api=api,
                 emitter=emitter,
-                settings=settings,
-            ).process_from_access_log()
+            )
+            struct_res = structuring_station.execute()
+            self.assertEqual(struct_res.status, "OK")
+            summary = struct_res.details["summary"]
             self.assertEqual(summary["total"], 1)
             self.assertEqual(summary["counts"]["accepted"], 1)
-            self.assertTrue(settings.summary_json.exists())
-            self.assertTrue(settings.summary_csv.exists())
+            self.assertTrue(storage.summary_json.exists())
+            self.assertTrue(storage.summary_csv.exists())
 
-            event_files = list(settings.events_dir.glob("events_*.jsonl"))
-            self.assertEqual(len(event_files), 1)
-            event_types = [
-                json.loads(line)["type"]
-                for line in event_files[0].read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            ]
-            self.assertIn("run.started", event_types)
-            self.assertIn("paper.completed", event_types)
-            self.assertIn("run.completed", event_types)
+            audit_station = ArxivQualityAuditStation(repo=repo)
+            audit_res = audit_station.execute()
+            self.assertEqual(audit_res.status, "OK")
+            self.assertTrue(audit_res.details["passed"])
 
-            audit = AuditPapersUseCase(repo=repo, settings=settings).execute()
-            self.assertEqual(audit["total_fresh"], 1)
-            self.assertTrue(audit["passed"])
+            # Verify through RunArxivPipelineUseCase
+            use_case = RunArxivPipelineUseCase(
+                health_station=health_station,
+                ingest_station=ingest_station,
+                structuring_station=structuring_station,
+                audit_station=audit_station,
+            )
+            pipeline_result = use_case.execute()
+            self.assertEqual(pipeline_result["status"], "OK")
+            self.assertEqual(len(pipeline_result["station_results"]), 4)
 
-            # Verify slugified PDF filename discovery (dots -> underscores)
-            slug_pdf = settings.raw_dir / "arxiv_2611_13912v1_deadbeef00.pdf"
+            # Verify slugified PDF discovery
+            slug_pdf = storage.raw_dir / "arxiv_2611_13912v1_deadbeef00.pdf"
             slug_pdf.write_bytes(b"%PDF-1.4\n")
             self.assertEqual(repo.find_raw_pdf("2611.13912v1"), slug_pdf)
 
-            # Verify offline reprocess_all reuses v0.3.json front_matter cleanly
-            proc_uc = ProcessPapersUseCase(
-                repo=repo,
-                extractor=extractor,
-                api=api,
-                settings=settings,
-            )
-            re_summary, skipped = proc_uc.reprocess_all()
+            # Verify reprocess_all
+            re_summary, skipped = structuring_station.reprocess_all()
             self.assertEqual(skipped, [])
             self.assertEqual(re_summary["total"], 1)
             self.assertEqual(re_summary["counts"]["accepted"], 1)

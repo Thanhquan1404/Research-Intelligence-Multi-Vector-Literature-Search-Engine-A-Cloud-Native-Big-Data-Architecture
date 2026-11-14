@@ -1,0 +1,173 @@
+"""Composition root / Dependency Injection container assembling pipeline and dashboard use cases."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from configs.arxiv_pipeline_orchestration_config import (
+    ArxivPipelineOrchestrationConfig,
+)
+from configs.filesystem_storage_path_config import StoragePathConfig
+from configs.rich_terminal_dashboard_config import RichTerminalDashboardConfig
+from src.application.stations.arxiv_api_connectivity_health_station import (
+    ArxivApiConnectivityHealthStation,
+)
+from src.application.stations.arxiv_paper_ingestion_station import (
+    ArxivPaperIngestionStation,
+)
+from src.application.stations.arxiv_paper_structuring_station import (
+    ArxivPaperStructuringStation,
+)
+from src.application.stations.arxiv_quality_audit_station import (
+    ArxivQualityAuditStation,
+)
+from src.application.use_cases.run_arxiv_pipeline_use_case import (
+    RunArxivPipelineUseCase,
+)
+from src.application.use_cases.run_rich_terminal_dashboard_use_case import (
+    RunRichTerminalDashboardUseCase,
+)
+from src.domain.ports.pipeline_telemetry_event_emitter_port import (
+    EventEmitterPort,
+    NullEventEmitter,
+)
+from src.domain.services.imrad_section_role_classifier import SectionRoleMapper
+from src.infrastructure.adapters.arxiv_atom_api_http_client import ArxivApiClient
+from src.infrastructure.adapters.arxiv_pdf_binary_downloader import ArxivPdfFetcher
+from src.infrastructure.adapters.daily_rotating_jsonl_event_emitter import (
+    JsonlEventEmitter,
+)
+from src.infrastructure.adapters.pypdf_arxiv_document_extractor import (
+    PypdfExtractor,
+)
+from src.infrastructure.adapters.rich_terminal_telemetry_dashboard import (
+    RichTerminalDashboard,
+)
+from src.infrastructure.repositories.filesystem_arxiv_paper_repository import (
+    FilesystemDocumentRepository,
+)
+
+
+class PipelineDependencyInjectionContainer:
+    """Composition Root wiring configs and infrastructure adapters into application use cases."""
+
+    def __init__(
+        self,
+        storage_config: StoragePathConfig | None = None,
+        pipeline_config: ArxivPipelineOrchestrationConfig | None = None,
+        dashboard_config: RichTerminalDashboardConfig | None = None,
+    ) -> None:
+        self.storage_config = storage_config or StoragePathConfig()
+        self.pipeline_config = pipeline_config or ArxivPipelineOrchestrationConfig()
+        self.dashboard_config = dashboard_config or RichTerminalDashboardConfig()
+        self.storage_config.ensure_dirs()
+
+    def get_document_repository(self) -> FilesystemDocumentRepository:
+        return FilesystemDocumentRepository(self.storage_config)
+
+    def get_arxiv_api_client(self) -> ArxivApiClient:
+        return ArxivApiClient(
+            api_url=self.pipeline_config.arxiv_api_url,
+            user_agent=self.pipeline_config.user_agent,
+            timeout=self.pipeline_config.timeout,
+            arxiv_sleep_seconds=self.pipeline_config.arxiv_sleep_seconds,
+            metadata_batch_size=self.pipeline_config.metadata_batch_size,
+            metadata_max_retries=self.pipeline_config.metadata_max_retries,
+            metadata_backoff_base=self.pipeline_config.metadata_backoff_base,
+            metadata_inter_batch_sleep=self.pipeline_config.metadata_inter_batch_sleep,
+            pdf_url_template=self.pipeline_config.arxiv_pdf_template,
+        )
+
+    def get_pdf_downloader(self) -> ArxivPdfFetcher:
+        return ArxivPdfFetcher(
+            raw_dir=self.storage_config.raw_dir,
+            user_agent=self.pipeline_config.user_agent,
+            pdf_timeout=self.pipeline_config.pdf_timeout,
+            arxiv_sleep_seconds=self.pipeline_config.arxiv_sleep_seconds,
+            pdf_url_template=self.pipeline_config.arxiv_pdf_template,
+        )
+
+    def get_pdf_extractor(self) -> PypdfExtractor:
+        return PypdfExtractor()
+
+    def get_event_emitter(self, run_id: str = "") -> EventEmitterPort:
+        if not self.pipeline_config.enable_telemetry_events:
+            return NullEventEmitter()
+        return JsonlEventEmitter(self.storage_config.events_dir, run_id=run_id)
+
+    def build_health_station(self) -> ArxivApiConnectivityHealthStation:
+        return ArxivApiConnectivityHealthStation(
+            api=self.get_arxiv_api_client(),
+            repo=self.get_document_repository(),
+            save_report=True,
+        )
+
+    def build_ingest_station(
+        self,
+        on_progress: Callable[[int, int, Any], None] | None = None,
+    ) -> ArxivPaperIngestionStation:
+        return ArxivPaperIngestionStation(
+            api=self.get_arxiv_api_client(),
+            downloader=self.get_pdf_downloader(),
+            repo=self.get_document_repository(),
+            categories=list(self.pipeline_config.categories),
+            limit=self.pipeline_config.paper_limit,
+            force_download=self.pipeline_config.force_download,
+            on_progress=on_progress,
+        )
+
+    def build_structuring_station(
+        self,
+        emitter: EventEmitterPort | None = None,
+        on_progress: Callable[[int, int, dict[str, Any]], None] | None = None,
+    ) -> ArxivPaperStructuringStation:
+        return ArxivPaperStructuringStation(
+            repo=self.get_document_repository(),
+            extractor=self.get_pdf_extractor(),
+            api=self.get_arxiv_api_client(),
+            emitter=emitter or self.get_event_emitter(),
+            mapper=SectionRoleMapper(),
+            min_total_chars=self.pipeline_config.min_total_chars,
+            min_abstract_chars=self.pipeline_config.min_abstract_chars,
+            max_unknown_sections=self.pipeline_config.max_unknown_sections,
+            pdf_url_template=self.pipeline_config.arxiv_pdf_template,
+            reprocess_only=self.pipeline_config.reprocess_only,
+            on_progress=on_progress,
+        )
+
+    def build_audit_station(self) -> ArxivQualityAuditStation:
+        return ArxivQualityAuditStation(
+            repo=self.get_document_repository(),
+            schema_prefix=self.pipeline_config.schema_prefix,
+            target_error_rate_pct=self.pipeline_config.target_error_rate_pct,
+            max_garbage_examples=self.pipeline_config.max_garbage_examples,
+            include_stale=self.pipeline_config.include_stale_in_audit,
+        )
+
+    def build_pipeline_use_case(
+        self,
+        run_id: str = "",
+        on_ingest_progress: Callable[[int, int, Any], None] | None = None,
+        on_struct_progress: Callable[[int, int, dict[str, Any]], None] | None = None,
+    ) -> RunArxivPipelineUseCase:
+        emitter = self.get_event_emitter(run_id=run_id)
+        return RunArxivPipelineUseCase(
+            health_station=self.build_health_station(),
+            ingest_station=self.build_ingest_station(on_progress=on_ingest_progress),
+            structuring_station=self.build_structuring_station(
+                emitter=emitter,
+                on_progress=on_struct_progress,
+            ),
+            audit_station=self.build_audit_station(),
+            skip_health_check=self.pipeline_config.skip_health_check,
+            skip_ingest=self.pipeline_config.reprocess_only,
+            run_audit=self.pipeline_config.run_audit,
+        )
+
+    def build_dashboard_use_case(self) -> RunRichTerminalDashboardUseCase:
+        renderer = RichTerminalDashboard(
+            events_dir=self.storage_config.events_dir,
+            refresh_hz=self.dashboard_config.refresh_hz,
+            from_start=self.dashboard_config.from_start,
+        )
+        return RunRichTerminalDashboardUseCase(renderer)
