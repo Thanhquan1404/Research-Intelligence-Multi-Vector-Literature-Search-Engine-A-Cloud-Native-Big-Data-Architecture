@@ -23,6 +23,10 @@ FORBIDDEN_DOMAIN_IMPORTS = {
     "urllib",
     "http",
     "socket",
+    "kafka",
+    "minio",
+    "pyarrow",
+    "boto3",
 }
 
 FORBIDDEN_APPLICATION_IMPORTS = {
@@ -33,6 +37,10 @@ FORBIDDEN_APPLICATION_IMPORTS = {
     "uvicorn",
     "infrastructure",
     "configs",
+    "kafka",
+    "minio",
+    "pyarrow",
+    "boto3",
 }
 
 FORBIDDEN_LEGACY_TERMS = (

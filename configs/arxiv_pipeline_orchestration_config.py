@@ -41,3 +41,12 @@ class ArxivPipelineOrchestrationConfig(BaseModel):
     force_download: bool = False
     run_audit: bool = True
     enable_telemetry_events: bool = True
+
+    # Distributed Resilience & Size Gating
+    max_raw_paper_size_bytes: int = 52_428_800  # 50 MB threshold
+    allow_overwrite_existing: bool = False       # Ignore duplicates by default
+    api_timeout_seconds: float = 30.0           # arXiv API request deadline
+    download_timeout_seconds: float = 60.0      # PDF download deadline
+    extraction_timeout_seconds: float = 45.0    # PyPDF extraction deadline
+    max_retries: int = 3
+    retry_backoff_base_seconds: float = 1.0
