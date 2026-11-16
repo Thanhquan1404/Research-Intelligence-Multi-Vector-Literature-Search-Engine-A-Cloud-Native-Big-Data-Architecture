@@ -7,3 +7,5 @@ uvicorn>=0.54.0
 kafka-python-ng>=2.2.3
 minio>=7.2.20
 pyarrow>=26.0.0
+psycopg2-binary>=2.9.9
+pgvector>=0.3.0

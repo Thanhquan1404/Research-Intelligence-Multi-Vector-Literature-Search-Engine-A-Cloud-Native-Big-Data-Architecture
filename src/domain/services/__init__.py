@@ -33,11 +33,23 @@ from src.domain.services.imrad_section_role_classifier import (
     resolve_tree,
     unmerge_heading,
 )
+from src.domain.services.paper_embedding_aggregator import (
+    PaperEmbeddingAggregator,
+)
+from src.domain.services.paper_nlp_text_preprocessor import (
+    PaperNlpTextPreprocessor,
+)
+from src.domain.services.semantic_similarity_chunker import (
+    SemanticSimilarityChunker,
+)
 
 __all__ = [
+    "PaperEmbeddingAggregator",
+    "PaperNlpTextPreprocessor",
     "SCHEMA_VERSION",
     "SECTION_ROLES",
     "SectionRoleMapper",
+    "SemanticSimilarityChunker",
     "apply_post_filters",
     "audit_fresh_document",
     "build_arxiv_json",

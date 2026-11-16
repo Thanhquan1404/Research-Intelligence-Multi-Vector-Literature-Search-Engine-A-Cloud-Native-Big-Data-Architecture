@@ -11,6 +11,9 @@ from src.application.stations.arxiv_paper_ingestion_station import (
 from src.application.stations.arxiv_paper_structuring_station import (
     ArxivPaperStructuringStation,
 )
+from src.application.stations.arxiv_paper_vectorization_station import (
+    ArxivPaperVectorizationStation,
+)
 from src.application.stations.arxiv_quality_audit_station import (
     ArxivQualityAuditStation,
 )
@@ -23,6 +26,7 @@ __all__ = [
     "ArxivApiConnectivityHealthStation",
     "ArxivPaperIngestionStation",
     "ArxivPaperStructuringStation",
+    "ArxivPaperVectorizationStation",
     "ArxivQualityAuditStation",
     "PipelineStationProtocol",
     "StationResult",

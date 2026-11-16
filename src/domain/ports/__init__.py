@@ -16,9 +16,21 @@ from src.domain.ports.parquet_data_lake_storage_port import (
     NullParquetDataLakeStorage,
     ParquetDataLakeStoragePort,
 )
+from src.domain.ports.paper_lake_reader_port import (
+    NullPaperLakeReader,
+    PaperLakeReaderPort,
+)
+from src.domain.ports.paper_vector_repository_port import (
+    NullPaperVectorRepository,
+    PaperVectorRepositoryPort,
+)
 from src.domain.ports.pipeline_telemetry_event_emitter_port import (
     EventEmitterPort,
     NullEventEmitter,
+)
+from src.domain.ports.specter_model_embedding_port import (
+    NullSpecterModelEmbedding,
+    SpecterModelEmbeddingPort,
 )
 from src.domain.ports.streaming_event_consumer_port import StreamingEventConsumerPort
 from src.domain.ports.streaming_event_producer_port import (
@@ -37,12 +49,18 @@ __all__ = [
     "HierarchicalPaperParquetSerializerPort",
     "NullDeadLetterQueue",
     "NullEventEmitter",
+    "NullPaperLakeReader",
+    "NullPaperVectorRepository",
     "NullParquetDataLakeStorage",
+    "NullSpecterModelEmbedding",
     "NullStreamingEventProducer",
     "NullTransientBlobStorage",
+    "PaperLakeReaderPort",
+    "PaperVectorRepositoryPort",
     "ParquetDataLakeStoragePort",
     "PdfDownloaderPort",
     "PdfExtractorPort",
+    "SpecterModelEmbeddingPort",
     "StreamingEventConsumerPort",
     "StreamingEventProducerPort",
     "TransientBlobStoragePort",

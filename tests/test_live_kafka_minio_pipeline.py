@@ -28,6 +28,18 @@ class MockLiveExtractor:
         return [s1, s2, s3, s4], text
 
 
+import socket
+
+
+def _is_broker_available(host: str = "localhost", port: int = 9092) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=1.0):
+            return True
+    except OSError:
+        return False
+
+
+@unittest.skipUnless(_is_broker_available(), "Live Kafka broker is not running on localhost:9092")
 class TestLiveKafkaMinioPipeline(unittest.TestCase):
     """Verify live Kafka topic publishing, MinIO Drop-and-Burn, and Parquet persistence."""
 
