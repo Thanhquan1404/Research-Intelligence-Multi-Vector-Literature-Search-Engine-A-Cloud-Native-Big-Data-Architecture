@@ -12,13 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
 
 USER_SCRIPTS = [
-    "check_health.py",
-    "ingest_arxiv.py",
-    "process_arxiv.py",
     "run_pipeline.py",
-    "audit_quality.py",
-    "dashboard.py",
-    "web_dashboard.py",
+    "run_dashboard.py",
 ]
 
 

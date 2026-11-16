@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from domain.models import Section
-from domain.section_tree import (
+from src.domain.entities.hierarchical_paper_section import Section
+from src.domain.services.arxiv_section_tree_builder import (
     SCHEMA_VERSION,
     build_arxiv_json,
     build_tree,
