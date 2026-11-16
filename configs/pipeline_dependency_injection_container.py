@@ -83,7 +83,13 @@ from src.domain.ports.transient_blob_storage_port import (
 from src.domain.services.imrad_section_role_classifier import SectionRoleMapper
 from src.domain.services.paper_embedding_aggregator import PaperEmbeddingAggregator
 from src.domain.services.paper_nlp_text_preprocessor import PaperNlpTextPreprocessor
+from src.domain.services.paper_text_quality_gate_evaluator import (
+    PaperTextQualityGateEvaluator,
+)
 from src.domain.services.semantic_similarity_chunker import SemanticSimilarityChunker
+from src.domain.services.vector_mathematical_integrity_gate import (
+    VectorMathematicalIntegrityGate,
+)
 from src.infrastructure.adapters.arxiv_atom_api_http_client import ArxivApiClient
 from src.infrastructure.adapters.arxiv_pdf_binary_downloader import ArxivPdfFetcher
 from src.infrastructure.adapters.daily_rotating_jsonl_event_emitter import (
@@ -385,6 +391,13 @@ class PipelineDependencyInjectionContainer:
     ) -> ArxivPaperVectorizationStation:
         """Build Station 5: ArxivPaperVectorizationStation."""
         preprocessor = PaperNlpTextPreprocessor()
+        text_gate = PaperTextQualityGateEvaluator(
+            min_tokens=self.chunking_config.min_section_tokens,
+            min_density=self.chunking_config.min_information_density,
+        )
+        vector_gate = VectorMathematicalIntegrityGate(
+            expected_dimension=self.specter_config.embedding_dimension
+        )
         chunker = SemanticSimilarityChunker(
             strategy=self.chunking_config.strategy,
             percentile=self.chunking_config.percentile,
@@ -393,7 +406,10 @@ class PipelineDependencyInjectionContainer:
             max_tokens=self.chunking_config.max_tokens,
             window_size=self.chunking_config.window_size,
         )
-        aggregator = PaperEmbeddingAggregator(alpha=self.chunking_config.fusion_alpha)
+        aggregator = PaperEmbeddingAggregator(
+            alpha=self.chunking_config.fusion_alpha,
+            integrity_gate=vector_gate,
+        )
 
         return ArxivPaperVectorizationStation(
             lake_reader=self.get_paper_lake_reader(),
@@ -402,6 +418,8 @@ class PipelineDependencyInjectionContainer:
             preprocessor=preprocessor,
             chunker=chunker,
             aggregator=aggregator,
+            text_gate=text_gate,
+            vector_gate=vector_gate,
             emitter=emitter or self.get_event_emitter(),
             limit=self.vectorization_config.limit_papers,
             on_progress=on_progress,

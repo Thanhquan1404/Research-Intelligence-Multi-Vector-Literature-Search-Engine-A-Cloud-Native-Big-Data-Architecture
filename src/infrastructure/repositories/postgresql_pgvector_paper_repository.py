@@ -56,7 +56,11 @@ class PostgresqlPgvectorPaperRepository(PaperVectorRepositoryPort):
                 # 1. Upsert into arxiv_paper_embeddings
                 paper_vec_str = self._format_vector(record.paper_vector)
                 abs_vec_str = self._format_vector(record.abstract_vector)
-                method_vec_str = self._format_vector(record.method_vector)
+                method_vec_str = (
+                    self._format_vector(record.method_vector)
+                    if record.method_vector is not None
+                    else None
+                )
 
                 cur.execute(
                     """
@@ -179,13 +183,16 @@ class PostgresqlPgvectorPaperRepository(PaperVectorRepositoryPort):
                     for c in chunk_rows
                 ]
 
+                method_raw = row[5]
+                method_vec = _parse_vec(method_raw) if method_raw is not None else None
+
                 return PaperVectorRecord(
                     arxiv_id=row[0],
                     title=row[1],
                     primary_category=row[2],
                     paper_vector=_parse_vec(row[3]),
                     abstract_vector=_parse_vec(row[4]),
-                    method_vector=_parse_vec(row[5]),
+                    method_vector=method_vec,
                     chunks=chunks,
                     cluster_id=row[7],
                     centroid_distance=row[8],

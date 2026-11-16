@@ -13,11 +13,21 @@ CREATE TABLE IF NOT EXISTS arxiv_paper_embeddings (
     primary_category VARCHAR(64) NOT NULL,
     paper_vector VECTOR(768) NOT NULL,
     abstract_vector VECTOR(768) NOT NULL,
-    method_vector VECTOR(768) NOT NULL,
+    method_vector VECTOR(768) NULL,
     chunk_count INT NOT NULL DEFAULT 0,
     cluster_id INT NULL,
     centroid_distance FLOAT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    -- Mathematical Integrity & Dimensionality Lock
+    CONSTRAINT check_paper_vector_dims CHECK (vector_dims(paper_vector) = 768),
+    CONSTRAINT check_paper_vector_norm CHECK (ABS(vector_norm(paper_vector) - 1.0) < 1e-4),
+    CONSTRAINT check_abstract_vector_dims CHECK (vector_dims(abstract_vector) = 768),
+    CONSTRAINT check_abstract_vector_norm CHECK (ABS(vector_norm(abstract_vector) - 1.0) < 1e-4),
+    CONSTRAINT check_method_vector_valid CHECK (
+        method_vector IS NULL 
+        OR (vector_dims(method_vector) = 768 AND ABS(vector_norm(method_vector) - 1.0) < 1e-4)
+    )
 );
 
 -- Granular Semantic Section Chunks
@@ -31,7 +41,11 @@ CREATE TABLE IF NOT EXISTS arxiv_paper_chunks (
     chunk_text TEXT NOT NULL,
     token_count INT NOT NULL,
     chunk_vector VECTOR(768) NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    -- Mathematical Integrity Constraints
+    CONSTRAINT check_chunk_vector_dims CHECK (vector_dims(chunk_vector) = 768),
+    CONSTRAINT check_chunk_vector_norm CHECK (ABS(vector_norm(chunk_vector) - 1.0) < 1e-4)
 );
 
 -- HNSW Indexes for Sub-Millisecond Cosine Similarity Search (<=>)

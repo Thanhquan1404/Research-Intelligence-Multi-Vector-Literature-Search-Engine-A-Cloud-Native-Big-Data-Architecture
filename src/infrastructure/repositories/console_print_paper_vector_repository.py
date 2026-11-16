@@ -50,7 +50,6 @@ class ConsolePrintPaperVectorRepository(PaperVectorRepositoryPort):
 
         norm_paper = l2_norm(record.paper_vector)
         norm_abs = l2_norm(record.abstract_vector)
-        norm_method = l2_norm(record.method_vector)
 
         table.add_row(
             "Paper Vector (Fused)",
@@ -64,12 +63,21 @@ class ConsolePrintPaperVectorRepository(PaperVectorRepositoryPort):
             f"{norm_abs:.4f}",
             _format_sample(record.abstract_vector),
         )
-        table.add_row(
-            f"Method Vector ({record.chunk_count} chunks)",
-            str(len(record.method_vector)),
-            f"{norm_method:.4f}",
-            _format_sample(record.method_vector),
-        )
+        if record.method_vector is not None:
+            norm_method = l2_norm(record.method_vector)
+            table.add_row(
+                f"Method Vector ({record.chunk_count} chunks)",
+                str(len(record.method_vector)),
+                f"{norm_method:.4f}",
+                _format_sample(record.method_vector),
+            )
+        else:
+            table.add_row(
+                "Method Vector (0 chunks)",
+                "-",
+                "None",
+                "[dim italic]SKIPPED: Text Gate (<50 tokens or low density)[/dim italic]",
+            )
 
         self._console.print(table)
 

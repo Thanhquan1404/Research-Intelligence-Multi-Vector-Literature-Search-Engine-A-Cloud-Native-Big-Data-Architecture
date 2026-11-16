@@ -20,7 +20,13 @@ from src.domain.ports.pipeline_telemetry_event_emitter_port import (
 from src.domain.ports.specter_model_embedding_port import SpecterModelEmbeddingPort
 from src.domain.services.paper_embedding_aggregator import PaperEmbeddingAggregator
 from src.domain.services.paper_nlp_text_preprocessor import PaperNlpTextPreprocessor
+from src.domain.services.paper_text_quality_gate_evaluator import (
+    PaperTextQualityGateEvaluator,
+)
 from src.domain.services.semantic_similarity_chunker import SemanticSimilarityChunker
+from src.domain.services.vector_mathematical_integrity_gate import (
+    VectorMathematicalIntegrityGate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +42,8 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         preprocessor: PaperNlpTextPreprocessor | None = None,
         chunker: SemanticSimilarityChunker | None = None,
         aggregator: PaperEmbeddingAggregator | None = None,
+        text_gate: PaperTextQualityGateEvaluator | None = None,
+        vector_gate: VectorMathematicalIntegrityGate | None = None,
         emitter: EventEmitterPort | None = None,
         limit: int | None = None,
         on_progress: Callable[[int, int, str], None] | None = None,
@@ -45,7 +53,20 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         self._vector_repo = vector_repo
         self._preprocessor = preprocessor or PaperNlpTextPreprocessor()
         self._chunker = chunker or SemanticSimilarityChunker()
-        self._aggregator = aggregator or PaperEmbeddingAggregator(alpha=0.6)
+        dim = (
+            embedding_model.get_embedding_dimension()
+            if hasattr(embedding_model, "get_embedding_dimension")
+            else 768
+        )
+        self._vector_gate = vector_gate or VectorMathematicalIntegrityGate(
+            expected_dimension=dim
+        )
+        self._aggregator = aggregator or PaperEmbeddingAggregator(
+            alpha=0.6, integrity_gate=self._vector_gate
+        )
+        self._text_gate = text_gate or PaperTextQualityGateEvaluator(
+            min_tokens=50, min_density=0.80
+        )
         self._emitter = emitter or NullEventEmitter()
         self._limit = limit
         self._on_progress = on_progress
@@ -130,6 +151,38 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         clean_methods = self._preprocessor.clean_text(methods_raw)
         timings["nlp_preprocessing_ms"] = (time.perf_counter() - t0) * 1000.0
 
+        # Stage 1: Pre-Transmission Semantic Quality Gate
+        # Validate Abstract Text Floor & Density
+        abs_gate = self._text_gate.evaluate(clean_abstract)
+        if not abs_gate.passed:
+            logger.warning(
+                "Paper arXiv:%s abstract failed text quality gate: %s",
+                arxiv_id,
+                abs_gate.reason,
+            )
+            self._emitter.emit(
+                "paper.vector_skipped",
+                arxiv_id=arxiv_id,
+                reason=abs_gate.reason,
+            )
+            return {
+                "arxiv_id": arxiv_id,
+                "status": "skipped",
+                "reason": abs_gate.reason,
+                "chunk_count": 0,
+                "timings": {"total_duration_ms": (time.perf_counter() - start_total) * 1000.0},
+            }
+
+        # Validate Methods Text Floor & Density (Option A: Graceful Fallback)
+        method_gate = self._text_gate.evaluate(clean_methods)
+        has_valid_methods = method_gate.passed
+        if not has_valid_methods:
+            logger.info(
+                "Paper arXiv:%s method section failed text gate (%s). Using abstract-only fallback.",
+                arxiv_id,
+                method_gate.reason,
+            )
+
         # 3. Model Embedding (Abstract)
         t1 = time.perf_counter()
         abstract_prompt = f"{title} [SEP] {clean_abstract}" if title else clean_abstract
@@ -137,30 +190,32 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         abstract_vector = abstract_vectors[0] if abstract_vectors else [0.0] * 768
         timings["abstract_embedding_ms"] = (time.perf_counter() - t1) * 1000.0
 
-        # 4. Semantic Chunking (Methods)
+        # 4. Semantic Chunking (Methods - Only executed if Method Gate Passed)
         t2 = time.perf_counter()
         chunks: list[PaperSemanticChunk] = []
-        if method_pairs:
-            for heading, raw_sec_text in method_pairs:
-                clean_sec_text = self._preprocessor.clean_text(raw_sec_text)
-                if not clean_sec_text:
-                    continue
-                sec_chunks = self._chunker.chunk_section(
+        if has_valid_methods:
+            if method_pairs:
+                for heading, raw_sec_text in method_pairs:
+                    clean_sec_text = self._preprocessor.clean_text(raw_sec_text)
+                    sec_gate = self._text_gate.evaluate(clean_sec_text)
+                    if not sec_gate.passed:
+                        continue
+                    sec_chunks = self._chunker.chunk_section(
+                        arxiv_id=arxiv_id,
+                        section_heading=heading,
+                        imrad_role="methods",
+                        text=clean_sec_text,
+                        embed_fn=self._embedding_model.embed_texts,
+                    )
+                    chunks.extend(sec_chunks)
+            elif clean_methods:
+                chunks = self._chunker.chunk_section(
                     arxiv_id=arxiv_id,
-                    section_heading=heading,
+                    section_heading="Methodology",
                     imrad_role="methods",
-                    text=clean_sec_text,
+                    text=clean_methods,
                     embed_fn=self._embedding_model.embed_texts,
                 )
-                chunks.extend(sec_chunks)
-        elif clean_methods:
-            chunks = self._chunker.chunk_section(
-                arxiv_id=arxiv_id,
-                section_heading="Methodology",
-                imrad_role="methods",
-                text=clean_methods,
-                embed_fn=self._embedding_model.embed_texts,
-            )
         timings["semantic_chunking_ms"] = (time.perf_counter() - t2) * 1000.0
 
         # 5. Aggregation
@@ -207,7 +262,8 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
                 details={"reason": "No paper documents found in lake reader source."},
             )
 
-        processed_count = 0
+        vectorized_count = 0
+        skipped_count = 0
         total_chunks = 0
         paper_timings: list[dict[str, Any]] = []
 
@@ -218,7 +274,10 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
 
             try:
                 res = self.process_single_paper(doc)
-                processed_count += 1
+                if res.get("status") == "success":
+                    vectorized_count += 1
+                else:
+                    skipped_count += 1
                 total_chunks += res.get("chunk_count", 0)
                 paper_timings.append(res)
             except Exception as e:
@@ -226,16 +285,17 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
 
         total_station_duration_s = time.perf_counter() - start_station
         avg_paper_ms = (
-            (total_station_duration_s * 1000.0 / processed_count)
-            if processed_count > 0
+            (total_station_duration_s * 1000.0 / vectorized_count)
+            if vectorized_count > 0
             else 0.0
         )
 
         return StationResult(
             station_name=self.station_name,
-            status="OK" if processed_count > 0 else "WARNING",
+            status="OK" if vectorized_count > 0 else ("WARNING" if skipped_count > 0 else "SKIPPED"),
             details={
-                "papers_vectorized": processed_count,
+                "papers_vectorized": vectorized_count,
+                "papers_skipped": skipped_count,
                 "total_chunks_created": total_chunks,
                 "total_duration_seconds": round(total_station_duration_s, 3),
                 "avg_paper_latency_ms": round(avg_paper_ms, 2),
