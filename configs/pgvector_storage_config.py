@@ -21,20 +21,35 @@ class PgvectorStorageConfig:
     hnsw_m: int = 16
     hnsw_ef_construction: int = 64
     hnsw_ef_search: int = 40
+    use_pgbouncer: bool = False
+    pgbouncer_host: str = "localhost"
+    pgbouncer_port: int = 6432
 
     @classmethod
     def from_env(cls) -> PgvectorStorageConfig:
         """Create configuration reading optional environment variable overrides."""
+        use_pgbouncer = os.getenv("PGBOUNCER_ENABLED", "false").lower() in ("true", "1", "yes")
+        pgbouncer_host = os.getenv("PGBOUNCER_HOST", "localhost")
+        pgbouncer_port = int(os.getenv("PGBOUNCER_PORT", "6432"))
+
+        # When PgBouncer is enabled, route default host & port to PgBouncer
+        default_host = pgbouncer_host if use_pgbouncer else "localhost"
+        default_port = pgbouncer_port if use_pgbouncer else 5432
+        default_pool = 15 if use_pgbouncer else 6
+
         return cls(
             enabled=os.getenv("PGVECTOR_ENABLED", "false").lower() in ("true", "1", "yes"),
-            host=os.getenv("PGVECTOR_HOST", "localhost"),
-            port=int(os.getenv("PGVECTOR_PORT", "5432")),
+            host=os.getenv("PGVECTOR_HOST", default_host),
+            port=int(os.getenv("PGVECTOR_PORT", str(default_port))),
             dbname=os.getenv("PGVECTOR_DB", "arxiv_vectors"),
             user=os.getenv("PGVECTOR_USER", "arxiv_admin"),
             password=os.getenv("PGVECTOR_PASSWORD", "arxiv_password"),
-            pool_size=int(os.getenv("PGVECTOR_POOL_SIZE", "6")),
+            pool_size=int(os.getenv("PGVECTOR_POOL_SIZE", str(default_pool))),
             connect_timeout_seconds=float(os.getenv("PGVECTOR_CONNECT_TIMEOUT", "10.0")),
             hnsw_m=int(os.getenv("PGVECTOR_HNSW_M", "16")),
             hnsw_ef_construction=int(os.getenv("PGVECTOR_HNSW_EF_CONSTRUCTION", "64")),
             hnsw_ef_search=int(os.getenv("PGVECTOR_HNSW_EF_SEARCH", "40")),
+            use_pgbouncer=use_pgbouncer,
+            pgbouncer_host=pgbouncer_host,
+            pgbouncer_port=pgbouncer_port,
         )

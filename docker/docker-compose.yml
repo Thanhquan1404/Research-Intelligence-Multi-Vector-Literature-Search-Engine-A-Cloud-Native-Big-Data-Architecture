@@ -80,6 +80,75 @@ services:
       timeout: 5s
       retries: 5
 
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: arxiv-pgbouncer
+    ports:
+      - "6432:6432"
+    environment:
+      DB_USER: arxiv_admin
+      DB_PASSWORD: arxiv_password
+      DB_HOST: pgvector
+      DB_PORT: 5432
+      DB_NAME: arxiv_vectors
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 100
+      DEFAULT_POOL_SIZE: 15
+      RESERVE_POOL_SIZE: 5
+      RESERVE_POOL_TIMEOUT: 5.0
+      SERVER_RESET_QUERY: "DISCARD ALL"
+    volumes:
+      - ./pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U arxiv_admin -d arxiv_vectors || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  fastapi:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.fastapi
+    container_name: arxiv-fastapi-service
+    deploy:
+      replicas: 1
+    ports:
+      - "8000:8000"
+    environment:
+      PGVECTOR_ENABLED: "true"
+      PGVECTOR_HOST: pgbouncer
+      PGVECTOR_PORT: "6432"
+      PGVECTOR_DB: arxiv_vectors
+      PGVECTOR_USER: arxiv_admin
+      PGVECTOR_PASSWORD: arxiv_password
+      SPECTER_ADAPTER_MODE: udp_daemon
+      SPECTER_UDP_HOST: host.docker.internal
+      SPECTER_UDP_PORT: "9555"
+      CROSS_ENCODER_FALLBACK_TO_MOCK: "true"
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  nginx:
+    image: nginx:alpine
+    container_name: arxiv-nginx-gateway
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      fastapi:
+        condition: service_healthy
+
 volumes:
   kafka_data:
   minio_data:

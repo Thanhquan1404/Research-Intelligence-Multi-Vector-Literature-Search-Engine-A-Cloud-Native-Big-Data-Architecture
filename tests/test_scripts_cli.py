@@ -14,6 +14,9 @@ SCRIPTS_DIR = ROOT / "scripts"
 USER_SCRIPTS = [
     "run_pipeline.py",
     "run_dashboard.py",
+    "run_search.py",
+    "run_api.py",
+    "run_network_benchmark.py",
 ]
 
 

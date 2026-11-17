@@ -7,7 +7,10 @@ import argparse
 import sys
 import time
 
-import environment_bootstrap  # Ensures project root & src/ are on sys.path
+try:
+    import environment_bootstrap  # Ensures project root & src/ are on sys.path
+except ModuleNotFoundError:
+    from scripts import environment_bootstrap
 from configs.pipeline_dependency_injection_container import (
     PipelineDependencyInjectionContainer,
 )

@@ -6,7 +6,10 @@ from __future__ import annotations
 import argparse
 import sys
 
-import environment_bootstrap  # Ensures project root & src/ are on sys.path
+try:
+    import environment_bootstrap  # Ensures project root & src/ are on sys.path
+except ModuleNotFoundError:
+    from scripts import environment_bootstrap
 from rich.console import Console
 from rich.panel import Panel
 
