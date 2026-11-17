@@ -33,11 +33,35 @@ from src.domain.services.imrad_section_role_classifier import (
     resolve_tree,
     unmerge_heading,
 )
+from src.domain.services.paper_embedding_aggregator import (
+    PaperEmbeddingAggregator,
+)
+from src.domain.services.paper_nlp_text_preprocessor import (
+    PaperNlpTextPreprocessor,
+)
+from src.domain.services.paper_text_quality_gate_evaluator import (
+    PaperTextQualityGateEvaluator,
+    TextQualityGateResult,
+)
+from src.domain.services.semantic_similarity_chunker import (
+    SemanticSimilarityChunker,
+)
+from src.domain.services.vector_mathematical_integrity_gate import (
+    VectorIntegrityGateResult,
+    VectorMathematicalIntegrityGate,
+)
 
 __all__ = [
+    "PaperEmbeddingAggregator",
+    "PaperNlpTextPreprocessor",
+    "PaperTextQualityGateEvaluator",
     "SCHEMA_VERSION",
     "SECTION_ROLES",
     "SectionRoleMapper",
+    "SemanticSimilarityChunker",
+    "TextQualityGateResult",
+    "VectorIntegrityGateResult",
+    "VectorMathematicalIntegrityGate",
     "apply_post_filters",
     "audit_fresh_document",
     "build_arxiv_json",

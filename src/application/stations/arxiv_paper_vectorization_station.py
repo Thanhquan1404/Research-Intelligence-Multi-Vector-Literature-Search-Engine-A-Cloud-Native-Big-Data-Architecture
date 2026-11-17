@@ -1,0 +1,304 @@
+"""Pipeline Station 5: Vectorizes structured papers into SPECTER2 embeddings."""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any, Callable
+
+from src.application.stations.pipeline_station_protocol import (
+    PipelineStationProtocol,
+    StationResult,
+)
+from src.domain.entities.paper_semantic_chunk import PaperSemanticChunk
+from src.domain.ports.paper_lake_reader_port import PaperLakeReaderPort
+from src.domain.ports.paper_vector_repository_port import PaperVectorRepositoryPort
+from src.domain.ports.pipeline_telemetry_event_emitter_port import (
+    EventEmitterPort,
+    NullEventEmitter,
+)
+from src.domain.ports.specter_model_embedding_port import SpecterModelEmbeddingPort
+from src.domain.services.paper_embedding_aggregator import PaperEmbeddingAggregator
+from src.domain.services.paper_nlp_text_preprocessor import PaperNlpTextPreprocessor
+from src.domain.services.paper_text_quality_gate_evaluator import (
+    PaperTextQualityGateEvaluator,
+)
+from src.domain.services.semantic_similarity_chunker import SemanticSimilarityChunker
+from src.domain.services.vector_mathematical_integrity_gate import (
+    VectorMathematicalIntegrityGate,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class ArxivPaperVectorizationStation(PipelineStationProtocol):
+    """Orchestrates document reading, NLP cleaning, semantic chunking, and embedding."""
+
+    def __init__(
+        self,
+        lake_reader: PaperLakeReaderPort,
+        embedding_model: SpecterModelEmbeddingPort,
+        vector_repo: PaperVectorRepositoryPort,
+        preprocessor: PaperNlpTextPreprocessor | None = None,
+        chunker: SemanticSimilarityChunker | None = None,
+        aggregator: PaperEmbeddingAggregator | None = None,
+        text_gate: PaperTextQualityGateEvaluator | None = None,
+        vector_gate: VectorMathematicalIntegrityGate | None = None,
+        emitter: EventEmitterPort | None = None,
+        limit: int | None = None,
+        on_progress: Callable[[int, int, str], None] | None = None,
+    ) -> None:
+        self._lake_reader = lake_reader
+        self._embedding_model = embedding_model
+        self._vector_repo = vector_repo
+        self._preprocessor = preprocessor or PaperNlpTextPreprocessor()
+        self._chunker = chunker or SemanticSimilarityChunker()
+        dim = (
+            embedding_model.get_embedding_dimension()
+            if hasattr(embedding_model, "get_embedding_dimension")
+            else 768
+        )
+        self._vector_gate = vector_gate or VectorMathematicalIntegrityGate(
+            expected_dimension=dim
+        )
+        self._aggregator = aggregator or PaperEmbeddingAggregator(
+            alpha=0.6, integrity_gate=self._vector_gate
+        )
+        self._text_gate = text_gate or PaperTextQualityGateEvaluator(
+            min_tokens=50, min_density=0.80
+        )
+        self._emitter = emitter or NullEventEmitter()
+        self._limit = limit
+        self._on_progress = on_progress
+
+    @property
+    def station_name(self) -> str:
+        return "arxiv_paper_vectorization_station"
+
+    def _extract_methods_text(self, document: dict[str, Any]) -> tuple[str, list[tuple[str, str]]]:
+        """Extract all method sections and their headings from document body."""
+        body = document.get("body", []) or []
+        sections = document.get("sections", []) or []
+        all_sections = body if body else sections
+
+        method_texts: list[str] = []
+        method_pairs: list[tuple[str, str]] = []
+
+        def _walk(sec_list: Any) -> None:
+            if not sec_list:
+                return
+            items = sec_list.values() if isinstance(sec_list, dict) else sec_list
+            for sec in items:
+                if not isinstance(sec, dict):
+                    continue
+                role_obj = sec.get("section_role")
+                if isinstance(role_obj, dict):
+                    role = str(role_obj.get("canonical_role", "") or "").lower()
+                elif isinstance(role_obj, str):
+                    role = role_obj.lower()
+                else:
+                    role = str(sec.get("imrad_role", "") or "").lower()
+
+                heading = str(sec.get("heading", "") or "")
+                text = str(sec.get("knowledge") or sec.get("text") or "")
+
+                if "method" in role or "method" in heading.lower():
+                    if text.strip():
+                        method_texts.append(text)
+                        method_pairs.append((heading, text))
+
+                children = sec.get("subsections") or sec.get("children")
+                if children:
+                    _walk(children)
+
+        _walk(all_sections)
+        combined_text = "\n\n".join(method_texts)
+        return combined_text, method_pairs
+
+    def process_single_paper(self, document: dict[str, Any]) -> dict[str, Any]:
+        """Process a single structured document into vectors, recording stage durations."""
+        start_total = time.perf_counter()
+        timings: dict[str, float] = {}
+
+        # 1. Extract metadata
+        front_matter = document.get("front_matter", {}) or {}
+        raw_doc_id = str(document.get("doc_id") or "")
+        parsed_id = raw_doc_id.replace("arxiv_", "") if raw_doc_id.startswith("arxiv_") else raw_doc_id
+
+        arxiv_id = str(
+            document.get("native_id")
+            or document.get("arxiv_id")
+            or front_matter.get("arxiv_id")
+            or parsed_id
+        )
+
+        title = str(document.get("title") or front_matter.get("title"))
+        primary_category = str(
+            document.get("primary_category")
+            or front_matter.get("primary_category")
+        )
+
+        abstract_raw = front_matter.get("abstract") or document.get("abstract")
+        if isinstance(abstract_raw, dict):
+            abstract_text = str(abstract_raw.get("knowledge"))
+        else:
+            abstract_text = str(abstract_raw)
+
+        # 2. NLP Preprocessing
+        t0 = time.perf_counter()
+        clean_abstract = self._preprocessor.clean_text(abstract_text)
+        methods_raw, method_pairs = self._extract_methods_text(document)
+        clean_methods = self._preprocessor.clean_text(methods_raw)
+        timings["nlp_preprocessing_ms"] = (time.perf_counter() - t0) * 1000.0
+
+        # Stage 1: Pre-Transmission Semantic Quality Gate
+        # Validate Abstract Text Floor & Density
+        abs_gate = self._text_gate.evaluate(clean_abstract)
+        if not abs_gate.passed:
+            logger.warning(
+                "Paper arXiv:%s abstract failed text quality gate: %s",
+                arxiv_id,
+                abs_gate.reason,
+            )
+            self._emitter.emit(
+                "paper.vector_skipped",
+                arxiv_id=arxiv_id,
+                reason=abs_gate.reason,
+            )
+            return {
+                "arxiv_id": arxiv_id,
+                "status": "skipped",
+                "reason": abs_gate.reason,
+                "chunk_count": 0,
+                "timings": {"total_duration_ms": (time.perf_counter() - start_total) * 1000.0},
+            }
+
+        # Validate Methods Text Floor & Density (Option A: Graceful Fallback)
+        method_gate = self._text_gate.evaluate(clean_methods)
+        has_valid_methods = method_gate.passed
+        if not has_valid_methods:
+            logger.info(
+                "Paper arXiv:%s method section failed text gate (%s). Using abstract-only fallback.",
+                arxiv_id,
+                method_gate.reason,
+            )
+
+        # 3. Model Embedding (Abstract)
+        t1 = time.perf_counter()
+        abstract_prompt = f"{title} [SEP] {clean_abstract}" if title else clean_abstract
+        abstract_vectors = self._embedding_model.embed_texts([abstract_prompt])
+        abstract_vector = abstract_vectors[0] if abstract_vectors else [0.0] * 768
+        timings["abstract_embedding_ms"] = (time.perf_counter() - t1) * 1000.0
+
+        # 4. Semantic Chunking (Methods - Only executed if Method Gate Passed)
+        t2 = time.perf_counter()
+        chunks: list[PaperSemanticChunk] = []
+        if has_valid_methods:
+            if method_pairs:
+                for heading, raw_sec_text in method_pairs:
+                    clean_sec_text = self._preprocessor.clean_text(raw_sec_text)
+                    sec_gate = self._text_gate.evaluate(clean_sec_text)
+                    if not sec_gate.passed:
+                        continue
+                    sec_chunks = self._chunker.chunk_section(
+                        arxiv_id=arxiv_id,
+                        section_heading=heading,
+                        imrad_role="methods",
+                        text=clean_sec_text,
+                        embed_fn=self._embedding_model.embed_texts,
+                    )
+                    chunks.extend(sec_chunks)
+            elif clean_methods:
+                chunks = self._chunker.chunk_section(
+                    arxiv_id=arxiv_id,
+                    section_heading="Methodology",
+                    imrad_role="methods",
+                    text=clean_methods,
+                    embed_fn=self._embedding_model.embed_texts,
+                )
+        timings["semantic_chunking_ms"] = (time.perf_counter() - t2) * 1000.0
+
+        # 5. Aggregation
+        t3 = time.perf_counter()
+        record = self._aggregator.aggregate(
+            arxiv_id=arxiv_id,
+            title=title,
+            primary_category=primary_category,
+            abstract_vector=abstract_vector,
+            chunks=chunks,
+        )
+        timings["vector_aggregation_ms"] = (time.perf_counter() - t3) * 1000.0
+
+        # 6. Repository Persistence / Console Output
+        t4 = time.perf_counter()
+        self._vector_repo.save_paper_vector(record)
+        timings["persistence_ms"] = (time.perf_counter() - t4) * 1000.0
+
+        timings["total_duration_ms"] = (time.perf_counter() - start_total) * 1000.0
+
+        self._emitter.emit(
+            "paper.vectorized",
+            arxiv_id=arxiv_id,
+            chunks_count=len(chunks),
+            total_duration_ms=timings["total_duration_ms"],
+        )
+
+        return {
+            "arxiv_id": arxiv_id,
+            "status": "success",
+            "chunk_count": len(chunks),
+            "timings": timings,
+        }
+
+    def execute(self) -> StationResult:
+        """Run vectorization station over papers in the data lake."""
+        start_station = time.perf_counter()
+        documents = self._lake_reader.read_paper_records(limit=self._limit)
+
+        if not documents:
+            return StationResult(
+                station_name=self.station_name,
+                status="SKIPPED",
+                details={"reason": "No paper documents found in lake reader source."},
+            )
+
+        vectorized_count = 0
+        skipped_count = 0
+        total_chunks = 0
+        paper_timings: list[dict[str, Any]] = []
+
+        for idx, doc in enumerate(documents, start=1):
+            if self._on_progress:
+                aid = str(doc.get("arxiv_id") or doc.get("native_id") or f"doc_{idx}")
+                self._on_progress(idx, len(documents), aid)
+
+            try:
+                res = self.process_single_paper(doc)
+                if res.get("status") == "success":
+                    vectorized_count += 1
+                else:
+                    skipped_count += 1
+                total_chunks += res.get("chunk_count", 0)
+                paper_timings.append(res)
+            except Exception as e:
+                logger.error("Failed to vectorize document: %s", e)
+
+        total_station_duration_s = time.perf_counter() - start_station
+        avg_paper_ms = (
+            (total_station_duration_s * 1000.0 / vectorized_count)
+            if vectorized_count > 0
+            else 0.0
+        )
+
+        return StationResult(
+            station_name=self.station_name,
+            status="OK" if vectorized_count > 0 else ("WARNING" if skipped_count > 0 else "SKIPPED"),
+            details={
+                "papers_vectorized": vectorized_count,
+                "papers_skipped": skipped_count,
+                "total_chunks_created": total_chunks,
+                "total_duration_seconds": round(total_station_duration_s, 3),
+                "avg_paper_latency_ms": round(avg_paper_ms, 2),
+                "per_paper_metrics": paper_timings,
+            },
+        )

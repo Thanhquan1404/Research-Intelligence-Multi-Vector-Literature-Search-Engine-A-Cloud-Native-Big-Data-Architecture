@@ -12,7 +12,18 @@ from configs.kafka_streaming_orchestration_config import (
     KafkaStreamingOrchestrationConfig,
 )
 from configs.minio_storage_service_config import MinioStorageServiceConfig
+from configs.pgvector_storage_config import PgvectorStorageConfig
+from configs.pyspark_lake_processing_config import PySparkLakeProcessingConfig
 from configs.rich_terminal_dashboard_config import RichTerminalDashboardConfig
+from configs.semantic_chunking_orchestration_config import (
+    SemanticChunkingOrchestrationConfig,
+)
+from configs.specter_model_orchestration_config import (
+    SpecterModelOrchestrationConfig,
+)
+from configs.vectorization_orchestration_config import (
+    VectorizationOrchestrationConfig,
+)
 from src.application.stations.arxiv_api_connectivity_health_station import (
     ArxivApiConnectivityHealthStation,
 )
@@ -21,6 +32,9 @@ from src.application.stations.arxiv_paper_ingestion_station import (
 )
 from src.application.stations.arxiv_paper_structuring_station import (
     ArxivPaperStructuringStation,
+)
+from src.application.stations.arxiv_paper_vectorization_station import (
+    ArxivPaperVectorizationStation,
 )
 from src.application.stations.arxiv_quality_audit_station import (
     ArxivQualityAuditStation,
@@ -31,12 +45,21 @@ from src.application.use_cases.run_arxiv_pipeline_use_case import (
 from src.application.use_cases.run_rich_terminal_dashboard_use_case import (
     RunRichTerminalDashboardUseCase,
 )
+from src.application.use_cases.vectorize_arxiv_parquet_use_case import (
+    VectorizeArxivParquetUseCase,
+)
 from src.domain.ports.dead_letter_queue_port import (
     DeadLetterQueuePort,
     NullDeadLetterQueue,
 )
 from src.domain.ports.hierarchical_paper_parquet_serializer_port import (
     HierarchicalPaperParquetSerializerPort,
+)
+from src.domain.ports.paper_lake_reader_port import (
+    PaperLakeReaderPort,
+)
+from src.domain.ports.paper_vector_repository_port import (
+    PaperVectorRepositoryPort,
 )
 from src.domain.ports.parquet_data_lake_storage_port import (
     NullParquetDataLakeStorage,
@@ -45,6 +68,9 @@ from src.domain.ports.parquet_data_lake_storage_port import (
 from src.domain.ports.pipeline_telemetry_event_emitter_port import (
     EventEmitterPort,
     NullEventEmitter,
+)
+from src.domain.ports.specter_model_embedding_port import (
+    SpecterModelEmbeddingPort,
 )
 from src.domain.ports.streaming_event_producer_port import (
     NullStreamingEventProducer,
@@ -55,10 +81,22 @@ from src.domain.ports.transient_blob_storage_port import (
     TransientBlobStoragePort,
 )
 from src.domain.services.imrad_section_role_classifier import SectionRoleMapper
+from src.domain.services.paper_embedding_aggregator import PaperEmbeddingAggregator
+from src.domain.services.paper_nlp_text_preprocessor import PaperNlpTextPreprocessor
+from src.domain.services.paper_text_quality_gate_evaluator import (
+    PaperTextQualityGateEvaluator,
+)
+from src.domain.services.semantic_similarity_chunker import SemanticSimilarityChunker
+from src.domain.services.vector_mathematical_integrity_gate import (
+    VectorMathematicalIntegrityGate,
+)
 from src.infrastructure.adapters.arxiv_atom_api_http_client import ArxivApiClient
 from src.infrastructure.adapters.arxiv_pdf_binary_downloader import ArxivPdfFetcher
 from src.infrastructure.adapters.daily_rotating_jsonl_event_emitter import (
     JsonlEventEmitter,
+)
+from src.infrastructure.adapters.filesystem_paper_lake_reader_adapter import (
+    FilesystemPaperLakeReaderAdapter,
 )
 from src.infrastructure.adapters.kafka_dead_letter_queue_adapter import (
     KafkaDeadLetterQueueAdapter,
@@ -78,11 +116,26 @@ from src.infrastructure.adapters.pyarrow_hierarchical_parquet_serializer import 
 from src.infrastructure.adapters.pypdf_arxiv_document_extractor import (
     PypdfExtractor,
 )
+from src.infrastructure.adapters.pyspark_minio_parquet_reader_adapter import (
+    PySparkMinioParquetReaderAdapter,
+)
 from src.infrastructure.adapters.rich_terminal_telemetry_dashboard import (
     RichTerminalDashboard,
 )
+from src.infrastructure.adapters.specter2_direct_transformer_adapter import (
+    Specter2DirectTransformerAdapter,
+)
+from src.infrastructure.adapters.specter2_udp_client_adapter import (
+    Specter2UdpClientAdapter,
+)
+from src.infrastructure.repositories.console_print_paper_vector_repository import (
+    ConsolePrintPaperVectorRepository,
+)
 from src.infrastructure.repositories.filesystem_arxiv_paper_repository import (
     FilesystemDocumentRepository,
+)
+from src.infrastructure.repositories.postgresql_pgvector_paper_repository import (
+    PostgresqlPgvectorPaperRepository,
 )
 
 
@@ -96,12 +149,22 @@ class PipelineDependencyInjectionContainer:
         dashboard_config: RichTerminalDashboardConfig | None = None,
         kafka_config: KafkaStreamingOrchestrationConfig | None = None,
         minio_config: MinioStorageServiceConfig | None = None,
+        pgvector_config: PgvectorStorageConfig | None = None,
+        specter_config: SpecterModelOrchestrationConfig | None = None,
+        chunking_config: SemanticChunkingOrchestrationConfig | None = None,
+        spark_config: PySparkLakeProcessingConfig | None = None,
+        vectorization_config: VectorizationOrchestrationConfig | None = None,
     ) -> None:
         self.storage_config = storage_config or StoragePathConfig()
         self.pipeline_config = pipeline_config or ArxivPipelineOrchestrationConfig()
         self.dashboard_config = dashboard_config or RichTerminalDashboardConfig()
         self.kafka_config = kafka_config or KafkaStreamingOrchestrationConfig.from_env()
         self.minio_config = minio_config or MinioStorageServiceConfig.from_env()
+        self.pgvector_config = pgvector_config or PgvectorStorageConfig.from_env()
+        self.specter_config = specter_config or SpecterModelOrchestrationConfig.from_env()
+        self.chunking_config = chunking_config or SemanticChunkingOrchestrationConfig.from_env()
+        self.spark_config = spark_config or PySparkLakeProcessingConfig.from_env()
+        self.vectorization_config = vectorization_config or VectorizationOrchestrationConfig.from_env()
         self.storage_config.ensure_dirs()
 
     def get_document_repository(self) -> FilesystemDocumentRepository:
@@ -270,3 +333,106 @@ class PipelineDependencyInjectionContainer:
             from_start=self.dashboard_config.from_start,
         )
         return RunRichTerminalDashboardUseCase(renderer)
+
+    def get_paper_lake_reader(self) -> PaperLakeReaderPort:
+        """Return lake reader adapter: MinIO PySpark adapter if enabled; else local filesystem."""
+        if self.minio_config.enabled and not self.vectorization_config.use_local_lake:
+            return PySparkMinioParquetReaderAdapter(
+                endpoint_url=self.minio_config.endpoint_url,
+                access_key=self.minio_config.access_key,
+                secret_key=self.minio_config.secret_key,
+                lake_bucket=self.minio_config.parquet_lake_bucket,
+                secure=self.minio_config.secure,
+            )
+        return FilesystemPaperLakeReaderAdapter(
+            processing_dir=self.vectorization_config.local_processing_dir
+        )
+
+    def get_paper_vector_repository(self) -> PaperVectorRepositoryPort:
+        """Return repository adapter: PostgreSQL pgvector if enabled; else console printer."""
+        if (
+            self.pgvector_config.enabled
+            and self.vectorization_config.output_mode == "postgres"
+        ):
+            return PostgresqlPgvectorPaperRepository(
+                host=self.pgvector_config.host,
+                port=self.pgvector_config.port,
+                dbname=self.pgvector_config.dbname,
+                user=self.pgvector_config.user,
+                password=self.pgvector_config.password,
+                connect_timeout=self.pgvector_config.connect_timeout_seconds,
+            )
+        return ConsolePrintPaperVectorRepository(
+            output_dir=self.storage_config.arxiv_process_dir
+        )
+
+    def get_specter_embedding_adapter(self) -> SpecterModelEmbeddingPort:
+        """Return embedding adapter: UDP socket client if daemon mode; else in-process transformer."""
+        if self.specter_config.adapter_mode == "udp_daemon":
+            return Specter2UdpClientAdapter(
+                host=self.specter_config.udp_host,
+                port=self.specter_config.udp_port,
+                timeout=self.specter_config.udp_timeout_seconds,
+                buffer_size=self.specter_config.udp_buffer_size,
+            )
+        is_mock = self.specter_config.adapter_mode == "mock"
+        return Specter2DirectTransformerAdapter(
+            model_name=self.specter_config.model_name,
+            adapter_name=self.specter_config.adapter_name,
+            device=self.specter_config.device,
+            batch_size=self.specter_config.batch_size,
+            force_synthetic_fallback=is_mock,
+        )
+
+    def build_vectorization_station(
+        self,
+        emitter: EventEmitterPort | None = None,
+        on_progress: Callable[[int, int, str], None] | None = None,
+    ) -> ArxivPaperVectorizationStation:
+        """Build Station 5: ArxivPaperVectorizationStation."""
+        preprocessor = PaperNlpTextPreprocessor()
+        text_gate = PaperTextQualityGateEvaluator(
+            min_tokens=self.chunking_config.min_section_tokens,
+            min_density=self.chunking_config.min_information_density,
+        )
+        vector_gate = VectorMathematicalIntegrityGate(
+            expected_dimension=self.specter_config.embedding_dimension
+        )
+        chunker = SemanticSimilarityChunker(
+            strategy=self.chunking_config.strategy,
+            percentile=self.chunking_config.percentile,
+            fixed_threshold=self.chunking_config.fixed_threshold,
+            min_tokens=self.chunking_config.min_tokens,
+            max_tokens=self.chunking_config.max_tokens,
+            window_size=self.chunking_config.window_size,
+        )
+        aggregator = PaperEmbeddingAggregator(
+            alpha=self.chunking_config.fusion_alpha,
+            integrity_gate=vector_gate,
+        )
+
+        return ArxivPaperVectorizationStation(
+            lake_reader=self.get_paper_lake_reader(),
+            embedding_model=self.get_specter_embedding_adapter(),
+            vector_repo=self.get_paper_vector_repository(),
+            preprocessor=preprocessor,
+            chunker=chunker,
+            aggregator=aggregator,
+            text_gate=text_gate,
+            vector_gate=vector_gate,
+            emitter=emitter or self.get_event_emitter(),
+            limit=self.vectorization_config.limit_papers,
+            on_progress=on_progress,
+        )
+
+    def build_vectorization_use_case(
+        self,
+        emitter: EventEmitterPort | None = None,
+        on_progress: Callable[[int, int, str], None] | None = None,
+    ) -> VectorizeArxivParquetUseCase:
+        """Build VectorizeArxivParquetUseCase."""
+        station = self.build_vectorization_station(
+            emitter=emitter,
+            on_progress=on_progress,
+        )
+        return VectorizeArxivParquetUseCase(vectorization_station=station)

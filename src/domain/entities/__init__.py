@@ -10,6 +10,8 @@ from src.domain.entities.object_storage_blob_descriptor import (
 )
 from src.domain.entities.paper_download_record import IngestRecord
 from src.domain.entities.paper_quality_gate_result import QualityGateResult
+from src.domain.entities.paper_semantic_chunk import PaperSemanticChunk
+from src.domain.entities.paper_vector_record import PaperVectorRecord
 from src.domain.entities.streaming_pipeline_event import StreamingPipelineEvent
 
 __all__ = [
@@ -17,6 +19,8 @@ __all__ = [
     "IngestRecord",
     "ObjectStorageBlobDescriptor",
     "PaperMetadata",
+    "PaperSemanticChunk",
+    "PaperVectorRecord",
     "QualityGateResult",
     "Section",
     "StreamingPipelineEvent",

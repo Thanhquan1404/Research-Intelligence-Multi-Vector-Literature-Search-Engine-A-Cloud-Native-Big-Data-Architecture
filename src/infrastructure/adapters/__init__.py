@@ -7,6 +7,9 @@ from src.infrastructure.adapters.arxiv_pdf_binary_downloader import ArxivPdfFetc
 from src.infrastructure.adapters.daily_rotating_jsonl_event_emitter import (
     JsonlEventEmitter,
 )
+from src.infrastructure.adapters.filesystem_paper_lake_reader_adapter import (
+    FilesystemPaperLakeReaderAdapter,
+)
 from src.infrastructure.adapters.kafka_dead_letter_queue_adapter import (
     KafkaDeadLetterQueueAdapter,
 )
@@ -23,13 +26,26 @@ from src.infrastructure.adapters.pyarrow_hierarchical_parquet_serializer import 
     PyArrowHierarchicalParquetSerializer,
 )
 from src.infrastructure.adapters.pypdf_arxiv_document_extractor import PypdfExtractor
+from src.infrastructure.adapters.pyspark_minio_parquet_reader_adapter import (
+    PySparkMinioParquetReaderAdapter,
+)
 from src.infrastructure.adapters.rich_terminal_telemetry_dashboard import (
     RichTerminalDashboard,
+)
+from src.infrastructure.adapters.specter2_direct_transformer_adapter import (
+    Specter2DirectTransformerAdapter,
+)
+from src.infrastructure.adapters.specter2_model_inference_daemon import (
+    Specter2ModelInferenceDaemon,
+)
+from src.infrastructure.adapters.specter2_udp_client_adapter import (
+    Specter2UdpClientAdapter,
 )
 
 __all__ = [
     "ArxivApiClient",
     "ArxivPdfFetcher",
+    "FilesystemPaperLakeReaderAdapter",
     "JsonlEventEmitter",
     "KafkaDeadLetterQueueAdapter",
     "KafkaTopicEventProducer",
@@ -37,5 +53,9 @@ __all__ = [
     "MinioS3TransientBlobStorageAdapter",
     "PyArrowHierarchicalParquetSerializer",
     "PypdfExtractor",
+    "PySparkMinioParquetReaderAdapter",
     "RichTerminalDashboard",
+    "Specter2DirectTransformerAdapter",
+    "Specter2ModelInferenceDaemon",
+    "Specter2UdpClientAdapter",
 ]
