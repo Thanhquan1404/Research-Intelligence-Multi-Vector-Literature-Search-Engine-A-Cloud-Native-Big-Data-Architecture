@@ -12,6 +12,7 @@ from configs.kafka_streaming_orchestration_config import (
     KafkaStreamingOrchestrationConfig,
 )
 from configs.minio_storage_service_config import MinioStorageServiceConfig
+from configs.multi_vector_search_config import MultiVectorSearchConfig
 from configs.pgvector_storage_config import PgvectorStorageConfig
 from configs.pyspark_lake_processing_config import PySparkLakeProcessingConfig
 from configs.rich_terminal_dashboard_config import RichTerminalDashboardConfig
@@ -48,12 +49,24 @@ from src.application.use_cases.run_rich_terminal_dashboard_use_case import (
 from src.application.use_cases.vectorize_arxiv_parquet_use_case import (
     VectorizeArxivParquetUseCase,
 )
+from src.application.Features.search.MultiVectorSearchHandler import (
+    MultiVectorSearchHandler,
+)
+from src.application.Features.search.MultiVectorSearchValidator import (
+    MultiVectorSearchValidator,
+)
+from src.domain.ports.cross_encoder_reranker_port import (
+    CrossEncoderRerankerPort,
+)
 from src.domain.ports.dead_letter_queue_port import (
     DeadLetterQueuePort,
     NullDeadLetterQueue,
 )
 from src.domain.ports.hierarchical_paper_parquet_serializer_port import (
     HierarchicalPaperParquetSerializerPort,
+)
+from src.domain.ports.multi_vector_paper_retriever_port import (
+    MultiVectorPaperRetrieverPort,
 )
 from src.domain.ports.paper_lake_reader_port import (
     PaperLakeReaderPort,
@@ -86,6 +99,15 @@ from src.domain.services.paper_nlp_text_preprocessor import PaperNlpTextPreproce
 from src.domain.services.paper_text_quality_gate_evaluator import (
     PaperTextQualityGateEvaluator,
 )
+from src.domain.services.paper_representative_text_builder import (
+    PaperRepresentativeTextBuilder,
+)
+from src.domain.services.search_candidate_quota_policy import (
+    SearchCandidateQuotaPolicy,
+)
+from src.domain.services.weighted_reciprocal_rank_fusion_service import (
+    WeightedReciprocalRankFusionService,
+)
 from src.domain.services.semantic_similarity_chunker import SemanticSimilarityChunker
 from src.domain.services.vector_mathematical_integrity_gate import (
     VectorMathematicalIntegrityGate,
@@ -104,6 +126,9 @@ from src.infrastructure.adapters.kafka_dead_letter_queue_adapter import (
 from src.infrastructure.adapters.kafka_topic_event_producer import (
     KafkaTopicEventProducer,
 )
+from src.infrastructure.adapters.local_filesystem_multi_vector_retriever_adapter import (
+    LocalFilesystemMultiVectorRetrieverAdapter,
+)
 from src.infrastructure.adapters.minio_s3_parquet_data_lake_adapter import (
     MinioS3ParquetDataLakeAdapter,
 )
@@ -121,6 +146,12 @@ from src.infrastructure.adapters.pyspark_minio_parquet_reader_adapter import (
 )
 from src.infrastructure.adapters.rich_terminal_telemetry_dashboard import (
     RichTerminalDashboard,
+)
+from src.infrastructure.adapters.mock_cross_encoder_reranker_adapter import (
+    MockCrossEncoderRerankerAdapter,
+)
+from src.infrastructure.adapters.sentence_transformers_cross_encoder_adapter import (
+    SentenceTransformersCrossEncoderAdapter,
 )
 from src.infrastructure.adapters.specter2_direct_transformer_adapter import (
     Specter2DirectTransformerAdapter,
@@ -154,6 +185,7 @@ class PipelineDependencyInjectionContainer:
         chunking_config: SemanticChunkingOrchestrationConfig | None = None,
         spark_config: PySparkLakeProcessingConfig | None = None,
         vectorization_config: VectorizationOrchestrationConfig | None = None,
+        search_config: MultiVectorSearchConfig | None = None,
     ) -> None:
         self.storage_config = storage_config or StoragePathConfig()
         self.pipeline_config = pipeline_config or ArxivPipelineOrchestrationConfig()
@@ -165,6 +197,7 @@ class PipelineDependencyInjectionContainer:
         self.chunking_config = chunking_config or SemanticChunkingOrchestrationConfig.from_env()
         self.spark_config = spark_config or PySparkLakeProcessingConfig.from_env()
         self.vectorization_config = vectorization_config or VectorizationOrchestrationConfig.from_env()
+        self.search_config = search_config or MultiVectorSearchConfig.from_env()
         self.storage_config.ensure_dirs()
 
     def get_document_repository(self) -> FilesystemDocumentRepository:
@@ -436,3 +469,69 @@ class PipelineDependencyInjectionContainer:
             on_progress=on_progress,
         )
         return VectorizeArxivParquetUseCase(vectorization_station=station)
+
+    def get_cross_encoder_reranker(self) -> CrossEncoderRerankerPort:
+        """Construct CrossEncoder adapter based on configuration."""
+        mode = self.search_config.cross_encoder_adapter_mode
+        if mode == "mock":
+            return MockCrossEncoderRerankerAdapter()
+
+        return SentenceTransformersCrossEncoderAdapter(
+            model_name=self.search_config.cross_encoder_model_name,
+            device=self.search_config.cross_encoder_device,
+            batch_size=self.search_config.cross_encoder_batch_size,
+            fallback_to_mock=self.search_config.cross_encoder_fallback_to_mock,
+        )
+
+    def get_multi_vector_retriever(
+        self, force_local: bool = False
+    ) -> MultiVectorPaperRetrieverPort:
+        """Construct retriever adapter. Defaults to local lake if PostgreSQL disabled."""
+        use_postgres = (
+            not force_local
+            and self.search_config.data_source != "local_filesystem"
+            and self.pgvector_config.enabled
+        )
+        if use_postgres:
+            return PostgresqlPgvectorPaperRepository(
+                host=self.pgvector_config.host,
+                port=self.pgvector_config.port,
+                dbname=self.pgvector_config.dbname,
+                user=self.pgvector_config.user,
+                password=self.pgvector_config.password,
+                connect_timeout=self.pgvector_config.connect_timeout,
+            )
+
+        return LocalFilesystemMultiVectorRetrieverAdapter(
+            processing_dir=self.search_config.local_processing_dir
+        )
+
+    def build_multi_vector_search_handler(
+        self, force_local: bool = False
+    ) -> MultiVectorSearchHandler:
+        """Assemble MultiVectorSearchHandler with all domain services and adapters."""
+        rrf_service = WeightedReciprocalRankFusionService(
+            weight_abstract=self.search_config.weight_abstract,
+            weight_methods=self.search_config.weight_methods,
+            k=self.search_config.rrf_k,
+        )
+        quota_policy = SearchCandidateQuotaPolicy(
+            normal_dense=self.search_config.quota_dense_normal,
+            normal_sparse=self.search_config.quota_sparse_normal,
+            high_load_dense=self.search_config.quota_dense_high_load,
+            high_load_sparse=self.search_config.quota_sparse_high_load,
+            concurrency_threshold=self.search_config.concurrency_threshold_high_load,
+            extreme_concurrency_threshold=self.search_config.extreme_concurrency_threshold,
+        )
+        text_builder = PaperRepresentativeTextBuilder()
+        validator = MultiVectorSearchValidator()
+
+        return MultiVectorSearchHandler(
+            embedding_port=self.get_specter_embedding_adapter(),
+            retriever_port=self.get_multi_vector_retriever(force_local=force_local),
+            cross_encoder_port=self.get_cross_encoder_reranker(),
+            rrf_service=rrf_service,
+            quota_policy=quota_policy,
+            text_builder=text_builder,
+            validator=validator,
+        )

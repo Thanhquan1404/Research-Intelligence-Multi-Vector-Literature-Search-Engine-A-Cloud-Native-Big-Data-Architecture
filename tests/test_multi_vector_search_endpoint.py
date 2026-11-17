@@ -1,0 +1,64 @@
+"""Unit tests for FastAPI MultiVectorSearchEndpoint."""
+
+import unittest
+
+from fastapi import HTTPException
+from src.api.controller.v1.search.MultiVectorSearchEndpoint import (
+    search_multi_vector_endpoint,
+)
+from src.application.DTO.search.MultiVectorSearchRequestDTO import (
+    MultiVectorSearchRequestDTO,
+)
+from src.application.Features.search.MultiVectorSearchHandler import (
+    MultiVectorSearchHandler,
+)
+from src.domain.services.paper_representative_text_builder import (
+    PaperRepresentativeTextBuilder,
+)
+from src.domain.services.search_candidate_quota_policy import (
+    SearchCandidateQuotaPolicy,
+)
+from src.domain.services.weighted_reciprocal_rank_fusion_service import (
+    WeightedReciprocalRankFusionService,
+)
+from tests.test_multi_vector_search_handler import (
+    DummyCrossEncoderAdapter,
+    DummyEmbeddingAdapter,
+    DummyRetrieverAdapter,
+)
+
+
+def _build_test_handler() -> MultiVectorSearchHandler:
+    return MultiVectorSearchHandler(
+        embedding_port=DummyEmbeddingAdapter(),
+        retriever_port=DummyRetrieverAdapter(),
+        cross_encoder_port=DummyCrossEncoderAdapter(),
+        rrf_service=WeightedReciprocalRankFusionService(0.4, 0.6, 60),
+        quota_policy=SearchCandidateQuotaPolicy(),
+        text_builder=PaperRepresentativeTextBuilder(),
+    )
+
+
+class TestMultiVectorSearchEndpoint(unittest.TestCase):
+    def test_endpoint_success(self):
+        handler = _build_test_handler()
+        request_dto = MultiVectorSearchRequestDTO(query="transformer architecture", top_k=2)
+        response_dto = search_multi_vector_endpoint(request_dto, handler=handler)
+
+        self.assertEqual(response_dto.query, "transformer architecture")
+        self.assertEqual(response_dto.top_k, 2)
+        self.assertEqual(len(response_dto.results), 2)
+
+    def test_endpoint_validation_error_mapped_to_http_422(self):
+        handler = _build_test_handler()
+        # Query is empty string -> fails validator
+        request_dto = MultiVectorSearchRequestDTO(query="   ", top_k=5)
+        with self.assertRaises(HTTPException) as exc_info:
+            search_multi_vector_endpoint(request_dto, handler=handler)
+
+        self.assertEqual(exc_info.exception.status_code, 422)
+        self.assertIn("cannot be empty or purely whitespace", exc_info.exception.detail)
+
+
+if __name__ == "__main__":
+    unittest.main()
