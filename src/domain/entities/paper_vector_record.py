@@ -19,6 +19,7 @@ class PaperVectorRecord:
     paper_vector: list[float]
     abstract_vector: list[float]
     method_vector: list[float] | None = None
+    abstract_text: str | None = None
     chunks: list[PaperSemanticChunk] = field(default_factory=list)
     embedding_model: str = "allenai/specter2_base"
     extracted_at: str = field(
@@ -39,6 +40,7 @@ class PaperVectorRecord:
             "primary_category": self.primary_category,
             "paper_vector": list(self.paper_vector),
             "abstract_vector": list(self.abstract_vector),
+            "abstract_text": self.abstract_text,
             "method_vector": (
                 list(self.method_vector) if self.method_vector is not None else None
             ),

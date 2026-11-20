@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS arxiv_paper_embeddings (
     arxiv_id VARCHAR(64) UNIQUE NOT NULL,
     title TEXT NOT NULL,
     primary_category VARCHAR(64) NOT NULL,
+    abstract_text TEXT NULL,
     paper_vector VECTOR(768) NOT NULL,
     abstract_vector VECTOR(768) NOT NULL,
     method_vector VECTOR(768) NULL,
@@ -53,6 +54,10 @@ CREATE INDEX IF NOT EXISTS idx_arxiv_paper_vector_hnsw
 ON arxiv_paper_embeddings USING hnsw (paper_vector vector_cosine_ops)
 WITH (m = 16, ef_construction = 64);
 
+CREATE INDEX IF NOT EXISTS idx_arxiv_abstract_vector_hnsw 
+ON arxiv_paper_embeddings USING hnsw (abstract_vector vector_cosine_ops)
+WITH (m = 16, ef_construction = 64);
+
 CREATE INDEX IF NOT EXISTS idx_arxiv_method_vector_hnsw 
 ON arxiv_paper_embeddings USING hnsw (method_vector vector_cosine_ops)
 WITH (m = 16, ef_construction = 64);
@@ -60,6 +65,10 @@ WITH (m = 16, ef_construction = 64);
 CREATE INDEX IF NOT EXISTS idx_arxiv_chunks_vector_hnsw 
 ON arxiv_paper_chunks USING hnsw (chunk_vector vector_cosine_ops)
 WITH (m = 16, ef_construction = 64);
+
+-- Full-Text Search (GIN) Index for BM25 Sparse Search
+CREATE INDEX IF NOT EXISTS idx_arxiv_paper_fts 
+ON arxiv_paper_embeddings USING gin (to_tsvector('english', title || ' ' || COALESCE(abstract_text, '')));
 
 -- Auxiliary Indexes for Fast JDBC Partitioning and Cluster Filtering
 CREATE INDEX IF NOT EXISTS idx_arxiv_cluster_id ON arxiv_paper_embeddings(cluster_id);

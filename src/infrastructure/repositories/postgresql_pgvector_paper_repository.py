@@ -4,12 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.domain.entities.multi_vector_search_candidate import MultiVectorSearchCandidate
 from src.domain.entities.paper_semantic_chunk import PaperSemanticChunk
 from src.domain.entities.paper_vector_record import PaperVectorRecord
+from src.domain.ports.multi_vector_paper_retriever_port import (
+    MultiVectorPaperRetrieverPort,
+)
 from src.domain.ports.paper_vector_repository_port import PaperVectorRepositoryPort
 
 
-class PostgresqlPgvectorPaperRepository(PaperVectorRepositoryPort):
+class PostgresqlPgvectorPaperRepository(
+    PaperVectorRepositoryPort, MultiVectorPaperRetrieverPort
+):
     """PostgreSQL adapter using the pgvector extension for similarity storage and retrieval."""
 
     def __init__(
@@ -65,13 +71,14 @@ class PostgresqlPgvectorPaperRepository(PaperVectorRepositoryPort):
                 cur.execute(
                     """
                     INSERT INTO arxiv_paper_embeddings (
-                        arxiv_id, title, primary_category, 
+                        arxiv_id, title, primary_category, abstract_text,
                         paper_vector, abstract_vector, method_vector, 
                         chunk_count, cluster_id, centroid_distance, created_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
                     ON CONFLICT (arxiv_id) DO UPDATE SET
                         title = EXCLUDED.title,
                         primary_category = EXCLUDED.primary_category,
+                        abstract_text = EXCLUDED.abstract_text,
                         paper_vector = EXCLUDED.paper_vector,
                         abstract_vector = EXCLUDED.abstract_vector,
                         method_vector = EXCLUDED.method_vector,
@@ -83,6 +90,7 @@ class PostgresqlPgvectorPaperRepository(PaperVectorRepositoryPort):
                         record.arxiv_id,
                         record.title,
                         record.primary_category,
+                        record.abstract_text,
                         paper_vec_str,
                         abs_vec_str,
                         method_vec_str,
@@ -260,6 +268,109 @@ class PostgresqlPgvectorPaperRepository(PaperVectorRepositoryPort):
                         "chunk_text": r[3],
                         "cosine_distance": float(r[4]),
                     }
+                    for r in rows
+                ]
+        finally:
+            conn.close()
+
+    def search_by_abstract_vector(
+        self, query_vector: list[float], limit: int = 30
+    ) -> list[MultiVectorSearchCandidate]:
+        """Search papers ranked by cosine distance (<=>) on abstract_vector."""
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cur:
+                vec_str = self._format_vector(query_vector)
+                cur.execute(
+                    """
+                    SELECT arxiv_id, title, primary_category, 
+                           COALESCE(abstract_text, '') AS abstract_text,
+                           (abstract_vector <=> %s) AS distance
+                    FROM arxiv_paper_embeddings
+                    ORDER BY abstract_vector <=> %s
+                    LIMIT %s;
+                    """,
+                    (vec_str, vec_str, limit),
+                )
+                rows = cur.fetchall()
+                return [
+                    MultiVectorSearchCandidate(
+                        arxiv_id=r[0],
+                        title=r[1],
+                        primary_category=r[2],
+                        abstract_text=r[3],
+                        dense_abstract_distance=float(r[4]),
+                    )
+                    for r in rows
+                ]
+        finally:
+            conn.close()
+
+    def search_by_method_vector(
+        self, query_vector: list[float], limit: int = 30
+    ) -> list[MultiVectorSearchCandidate]:
+        """Search papers ranked by cosine distance (<=>) on method_vector."""
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cur:
+                vec_str = self._format_vector(query_vector)
+                cur.execute(
+                    """
+                    SELECT arxiv_id, title, primary_category, 
+                           COALESCE(abstract_text, '') AS abstract_text,
+                           (method_vector <=> %s) AS distance
+                    FROM arxiv_paper_embeddings
+                    WHERE method_vector IS NOT NULL
+                    ORDER BY method_vector <=> %s
+                    LIMIT %s;
+                    """,
+                    (vec_str, vec_str, limit),
+                )
+                rows = cur.fetchall()
+                return [
+                    MultiVectorSearchCandidate(
+                        arxiv_id=r[0],
+                        title=r[1],
+                        primary_category=r[2],
+                        abstract_text=r[3],
+                        dense_method_distance=float(r[4]),
+                    )
+                    for r in rows
+                ]
+        finally:
+            conn.close()
+
+    def search_by_text_bm25(
+        self, query_text: str, limit: int = 10
+    ) -> list[MultiVectorSearchCandidate]:
+        """Search papers using PostgreSQL Full-Text Search ts_rank_cd."""
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT arxiv_id, title, primary_category, 
+                           COALESCE(abstract_text, '') AS abstract_text,
+                           ts_rank_cd(
+                               to_tsvector('english', title || ' ' || COALESCE(abstract_text, '')), 
+                               plainto_tsquery('english', %s)
+                           ) AS rank_score
+                    FROM arxiv_paper_embeddings
+                    WHERE to_tsvector('english', title || ' ' || COALESCE(abstract_text, '')) @@ plainto_tsquery('english', %s)
+                    ORDER BY rank_score DESC
+                    LIMIT %s;
+                    """,
+                    (query_text, query_text, limit),
+                )
+                rows = cur.fetchall()
+                return [
+                    MultiVectorSearchCandidate(
+                        arxiv_id=r[0],
+                        title=r[1],
+                        primary_category=r[2],
+                        abstract_text=r[3],
+                        sparse_score=float(r[4]),
+                    )
                     for r in rows
                 ]
         finally:
