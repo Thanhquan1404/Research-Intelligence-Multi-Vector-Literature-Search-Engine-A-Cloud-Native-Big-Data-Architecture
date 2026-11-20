@@ -25,6 +25,10 @@ class PgvectorStorageConfig:
     pgbouncer_host: str = "localhost"
     pgbouncer_port: int = 6432
 
+    @property
+    def connect_timeout(self) -> float:
+        return self.connect_timeout_seconds
+
     @classmethod
     def from_env(cls) -> PgvectorStorageConfig:
         """Create configuration reading optional environment variable overrides."""

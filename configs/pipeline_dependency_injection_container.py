@@ -156,6 +156,9 @@ from src.infrastructure.adapters.sentence_transformers_cross_encoder_adapter imp
 from src.infrastructure.adapters.specter2_direct_transformer_adapter import (
     Specter2DirectTransformerAdapter,
 )
+from src.infrastructure.adapters.specter2_tcp_client_adapter import (
+    Specter2TcpClientAdapter,
+)
 from src.infrastructure.adapters.specter2_udp_client_adapter import (
     Specter2UdpClientAdapter,
 )
@@ -400,15 +403,23 @@ class PipelineDependencyInjectionContainer:
         )
 
     def get_specter_embedding_adapter(self) -> SpecterModelEmbeddingPort:
-        """Return embedding adapter: UDP socket client if daemon mode; else in-process transformer."""
-        if self.specter_config.adapter_mode == "udp_daemon":
+        """Return embedding adapter: TCP socket client, UDP client, or in-process transformer."""
+        mode = self.specter_config.adapter_mode.lower()
+        if mode in ("tcp_daemon", "daemon"):
+            return Specter2TcpClientAdapter(
+                host=self.specter_config.host,
+                port=self.specter_config.port,
+                api_key=self.specter_config.api_key,
+                timeout=self.specter_config.timeout_seconds,
+            )
+        if mode == "udp_daemon":
             return Specter2UdpClientAdapter(
                 host=self.specter_config.udp_host,
                 port=self.specter_config.udp_port,
                 timeout=self.specter_config.udp_timeout_seconds,
                 buffer_size=self.specter_config.udp_buffer_size,
             )
-        is_mock = self.specter_config.adapter_mode == "mock"
+        is_mock = mode == "mock"
         return Specter2DirectTransformerAdapter(
             model_name=self.specter_config.model_name,
             adapter_name=self.specter_config.adapter_name,
@@ -499,7 +510,7 @@ class PipelineDependencyInjectionContainer:
                 dbname=self.pgvector_config.dbname,
                 user=self.pgvector_config.user,
                 password=self.pgvector_config.password,
-                connect_timeout=self.pgvector_config.connect_timeout,
+                connect_timeout=self.pgvector_config.connect_timeout_seconds,
             )
 
         return LocalFilesystemMultiVectorRetrieverAdapter(
