@@ -100,7 +100,7 @@ export function useDynamicConnections(
 
       if (sourceAttach === 'bottom' && destAttach === 'top') {
         // Vertical connection (e.g. Browser -> Nginx Gateway, or FastAPI -> App Section)
-        if (Math.abs(x1 - x2) < 4) {
+        if (Math.abs(x1 - x2) < 6) {
           pathData = `M ${x1} ${y1} L ${x1} ${y2}`;
           midX = x1;
           midY = (y1 + y2) / 2;
@@ -110,19 +110,35 @@ export function useDynamicConnections(
         }
       } else if (sourceAttach === 'right' && destAttach === 'bottom') {
         // Custom route: Application Section -> PgBouncer Bottom
-        // Runs straight horizontally UNDER MinIO, then turns 90deg straight UP into PgBouncer!
-        pathData = `M ${x1} ${y1} L ${x2} ${y1} L ${x2} ${y2}`;
-        midX = (x1 + x2) / 2;
-        midY = y1 - 12; // place label floating directly above the horizontal line
+        // The wire must route UNDER MinIO in the open channel between Node B and Node C,
+        // then turn 90deg straight UP into PgBouncer bottom!
+        const clearGutterY = destRect.bottom - containerRect.top + 28;
+        if (Math.abs(y1 - clearGutterY) < 16) {
+          pathData = `M ${x1} ${clearGutterY} L ${x2} ${clearGutterY} L ${x2} ${y2}`;
+          midX = (x1 + x2) / 2;
+          midY = clearGutterY - 14;
+        } else {
+          const stepX = x1 + 24;
+          pathData = `M ${x1} ${y1} L ${stepX} ${y1} L ${stepX} ${clearGutterY} L ${x2} ${clearGutterY} L ${x2} ${y2}`;
+          midX = (stepX + x2) / 2;
+          midY = clearGutterY - 14;
+        }
       } else {
         // Horizontal connection (left to right)
         if (Math.abs(y1 - y2) < 4) {
           pathData = `M ${x1} ${y1} L ${x2} ${y2}`;
           midX = (x1 + x2) / 2;
-          midY = y1;
+          midY = y1 - 14; // float slightly above the wire
         } else {
-          midX = (x1 + x2) / 2;
-          pathData = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+          // Dedicated gutter lanes in channel between Node A and Node B/C to prevent line overlaps
+          const stepX =
+            conn.id === 'conn-4'
+              ? x1 + 16
+              : conn.id === 'conn-5'
+              ? x1 + 32
+              : (x1 + x2) / 2;
+          pathData = `M ${x1} ${y1} L ${stepX} ${y1} L ${stepX} ${y2} L ${x2} ${y2}`;
+          midX = stepX;
           midY = (y1 + y2) / 2;
         }
       }

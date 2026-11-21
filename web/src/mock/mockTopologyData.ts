@@ -114,7 +114,7 @@ export const mockTopologyConnections: TopologyConnection[] = [
     lineStyle: 'dashed',
     showDiagramLabel: true,
     sourceAttachment: 'right',
-    destAttachment: 'bottom',
+    destAttachment: 'left',
   },
   {
     id: 'conn-6',

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CalculatedConnectionPath } from './useDynamicConnections';
 
 export interface DynamicConnectionCanvasProps {
@@ -12,6 +12,8 @@ export const DynamicConnectionCanvas: React.FC<DynamicConnectionCanvasProps> = (
   selectedConnectionId,
   onSelectConnection,
 }) => {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
   return (
     <svg
       className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible"
@@ -24,8 +26,8 @@ export const DynamicConnectionCanvas: React.FC<DynamicConnectionCanvasProps> = (
           viewBox="0 0 10 10"
           refX="8"
           refY="5"
-          markerWidth="6"
-          markerHeight="6"
+          markerWidth="7"
+          markerHeight="7"
           orient="auto"
         >
           <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#10B981" />
@@ -37,8 +39,8 @@ export const DynamicConnectionCanvas: React.FC<DynamicConnectionCanvasProps> = (
           viewBox="0 0 10 10"
           refX="8"
           refY="5"
-          markerWidth="6"
-          markerHeight="6"
+          markerWidth="7"
+          markerHeight="7"
           orient="auto"
         >
           <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#F59E0B" />
@@ -50,8 +52,8 @@ export const DynamicConnectionCanvas: React.FC<DynamicConnectionCanvasProps> = (
           viewBox="0 0 10 10"
           refX="8"
           refY="5"
-          markerWidth="6"
-          markerHeight="6"
+          markerWidth="7"
+          markerHeight="7"
           orient="auto"
         >
           <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#EF4444" />
@@ -63,30 +65,31 @@ export const DynamicConnectionCanvas: React.FC<DynamicConnectionCanvasProps> = (
           viewBox="0 0 10 10"
           refX="8"
           refY="5"
-          markerWidth="6"
-          markerHeight="6"
+          markerWidth="8"
+          markerHeight="8"
           orient="auto"
         >
           <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#3B82F6" />
         </marker>
 
-        {/* Glow Filters with userSpaceOnUse to prevent 0-dimension bounding box collapse */}
-        <filter id="glow-green" filterUnits="userSpaceOnUse" x="-100" y="-100" width="3000" height="3000">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
+        {/* Glow Filters with userSpaceOnUse */}
+        <filter id="glow-green-strong" filterUnits="userSpaceOnUse" x="-100" y="-100" width="4000" height="4000">
+          <feGaussianBlur stdDeviation="3" result="blur" />
           <feComposite in="SourceGraphic" in2="blur" operator="over" />
         </filter>
-        <filter id="glow-blue" filterUnits="userSpaceOnUse" x="-100" y="-100" width="3000" height="3000">
-          <feGaussianBlur stdDeviation="3.5" result="blur" />
+        <filter id="glow-blue-strong" filterUnits="userSpaceOnUse" x="-100" y="-100" width="4000" height="4000">
+          <feGaussianBlur stdDeviation="4" result="blur" />
           <feComposite in="SourceGraphic" in2="blur" operator="over" />
         </filter>
-        <filter id="glow-red" filterUnits="userSpaceOnUse" x="-100" y="-100" width="3000" height="3000">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
+        <filter id="glow-red-strong" filterUnits="userSpaceOnUse" x="-100" y="-100" width="4000" height="4000">
+          <feGaussianBlur stdDeviation="3" result="blur" />
           <feComposite in="SourceGraphic" in2="blur" operator="over" />
         </filter>
       </defs>
 
       {paths.map((p) => {
         const isSelected = p.id === selectedConnectionId;
+        const isHovered = p.id === hoveredId;
         const isDisconnected = p.status === 'DISCONNECTED';
         const isDegraded = p.status === 'DEGRADED';
         const isDashed = p.lineStyle === 'dashed';
@@ -107,57 +110,77 @@ export const DynamicConnectionCanvas: React.FC<DynamicConnectionCanvasProps> = (
           ? 'url(#arrow-degraded)'
           : 'url(#arrow-connected)';
 
+        // 4.0px prominent stroke with high contrast
+        const strokeWidth = isSelected || isHovered ? '4.5' : isDashed ? '3.8' : '4.0';
+
         return (
-          <g key={p.id} className="pointer-events-auto group cursor-pointer">
-            {/* Wider transparent stroke for hit target */}
+          <g
+            key={p.id}
+            className="pointer-events-auto group cursor-pointer"
+            onMouseEnter={() => setHoveredId(p.id)}
+            onMouseLeave={() => setHoveredId(null)}
+          >
+            {/* Wide transparent hit area for easy hover/click */}
             <path
               d={p.pathData}
               fill="none"
               stroke="transparent"
-              strokeWidth="20"
+              strokeWidth="24"
               onClick={() => onSelectConnection?.(p.id)}
             />
 
-            {/* Selection highlight glow */}
-            {isSelected && (
-              <path
-                d={p.pathData}
-                fill="none"
-                stroke="#3B82F6"
-                strokeWidth="5"
-                strokeOpacity="0.4"
-              />
-            )}
-
-            {/* Main Connection Path: Dashed for Inter-Machine, Solid Dense for Inner-Machine */}
+            {/* Subtle ambient glow track for high visibility against dark canvas */}
             <path
               d={p.pathData}
               fill="none"
               stroke={strokeColor}
-              strokeWidth={isSelected ? '2.8' : isDashed ? '2' : '2.4'}
-              strokeDasharray={isDashed ? '6 4' : 'none'}
+              strokeWidth="6.5"
+              strokeOpacity="0.15"
+            />
+
+            {/* Glowing pulse aura on selection or hover */}
+            {(isSelected || isHovered) && (
+              <path
+                d={p.pathData}
+                fill="none"
+                stroke={isSelected ? '#3B82F6' : strokeColor}
+                strokeWidth="7"
+                strokeOpacity="0.35"
+                filter={isSelected ? 'url(#glow-blue-strong)' : 'url(#glow-green-strong)'}
+              />
+            )}
+
+            {/* Main Connection Path (4.0px bold) */}
+            <path
+              d={p.pathData}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={strokeWidth}
+              strokeDasharray={isDashed ? '8 6' : 'none'}
               className={isDashed && !isDisconnected ? 'animate-dash' : ''}
               markerEnd={markerId}
               onClick={() => onSelectConnection?.(p.id)}
             />
 
-            {/* Floating Label Pill (Only rendered when showDiagramLabel is true) */}
-            {p.showDiagramLabel && p.label && (
+            {/* Interactive Hover/Selection Diagnostic Badge (Clean Canvas Invariant: visible ONLY on hover or selection) */}
+            {(isHovered || isSelected) && p.label && (
               <foreignObject
-                x={p.midX - 65}
-                y={p.midY - 12}
-                width="130"
-                height="26"
+                x={p.midX - 70}
+                y={p.midY - 16}
+                width="140"
+                height="32"
                 className="overflow-visible pointer-events-auto"
                 onClick={() => onSelectConnection?.(p.id)}
               >
                 <div
-                  className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-medium text-center shadow-lg transition-all transform hover:scale-105 whitespace-nowrap cursor-pointer select-none ${
+                  className={`px-3 py-1 rounded-full border text-[11px] font-mono font-semibold text-center shadow-2xl transition-all duration-150 transform scale-105 whitespace-nowrap cursor-pointer select-none ${
                     isSelected
-                      ? 'bg-accent-blue/20 border-accent-blue text-accent-blue shadow-blue-500/20'
+                      ? 'bg-accent-blue/30 border-accent-blue text-accent-blue shadow-blue-500/40 ring-2 ring-accent-blue'
                       : isDisconnected
-                      ? 'bg-accent-red/20 border-accent-red/60 text-accent-red shadow-red-500/20'
-                      : 'bg-surface-elevated/95 border-border-subtle text-text-primary shadow-black/50 hover:border-accent-green hover:text-accent-green'
+                      ? 'bg-accent-red/30 border-accent-red text-accent-red shadow-red-500/40 ring-1 ring-accent-red'
+                      : isDegraded
+                      ? 'bg-accent-amber/30 border-accent-amber text-accent-amber shadow-amber-500/40 ring-1 ring-accent-amber'
+                      : 'bg-[#111C2E]/95 border-accent-green text-accent-green shadow-green-500/30 ring-1 ring-accent-green'
                   }`}
                 >
                   {p.label}
