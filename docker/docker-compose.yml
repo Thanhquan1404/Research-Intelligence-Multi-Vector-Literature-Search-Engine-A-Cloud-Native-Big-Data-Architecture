@@ -114,24 +114,14 @@ services:
       context: ..
       dockerfile: docker/Dockerfile.fastapi
     container_name: arxiv-fastapi-service
+    env_file:
+      - ../.env
     deploy:
       replicas: 1
     ports:
       - "8000:8000"
     environment:
-      PGVECTOR_ENABLED: "true"
-      PGVECTOR_HOST: pgbouncer
-      PGVECTOR_PORT: "6432"
-      PGVECTOR_DB: arxiv_vectors
-      PGVECTOR_USER: arxiv_admin
-      PGVECTOR_PASSWORD: arxiv_password
-      SPECTER_ADAPTER_MODE: udp_daemon
-      SPECTER_UDP_HOST: host.docker.internal
-      SPECTER_UDP_PORT: "9555"
       CROSS_ENCODER_FALLBACK_TO_MOCK: "true"
-    depends_on:
-      pgbouncer:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
       interval: 5s

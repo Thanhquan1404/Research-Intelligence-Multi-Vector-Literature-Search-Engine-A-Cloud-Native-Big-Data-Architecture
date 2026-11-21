@@ -22,11 +22,23 @@ class MinioStorageServiceConfig:
     @classmethod
     def from_env(cls) -> MinioStorageServiceConfig:
         """Create configuration reading optional environment variable overrides."""
+        access_key = (
+            os.getenv("MINIO_USER")
+            or os.getenv("MINIO_ROOT_USER")
+            or os.getenv("MINIO_ACCESS_KEY")
+            or "minioadmin"
+        )
+        secret_key = (
+            os.getenv("MINIO_PASSWORD")
+            or os.getenv("MINIO_ROOT_PASSWORD")
+            or os.getenv("MINIO_SECRET_KEY")
+            or "minioadmin"
+        )
         return cls(
             enabled=os.getenv("MINIO_ENABLED", "false").lower() in ("true", "1", "yes"),
             endpoint_url=os.getenv("MINIO_ENDPOINT", "localhost:9000"),
-            access_key=os.getenv("MINIO_ACCESS_KEY", "minioadmin"),
-            secret_key=os.getenv("MINIO_SECRET_KEY", "minioadmin"),
+            access_key=access_key,
+            secret_key=secret_key,
             secure=os.getenv("MINIO_SECURE", "false").lower() in ("true", "1", "yes"),
             raw_staging_bucket=os.getenv("MINIO_RAW_BUCKET", "raw-arxiv-pdfs"),
             parquet_lake_bucket=os.getenv("MINIO_LAKE_BUCKET", "arxiv-parquet-lake"),

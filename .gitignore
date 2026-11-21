@@ -1,0 +1,15 @@
+__pycache__
+.agents
+.venv
+data
+documents
+.DS_Store
+__init__.py
+docs/architecture.md
+docs/raw-data-schema-v0.3.1.md
+.codegraph
+.ba-agents
+.env
+*.env
+!env.template
+docs
