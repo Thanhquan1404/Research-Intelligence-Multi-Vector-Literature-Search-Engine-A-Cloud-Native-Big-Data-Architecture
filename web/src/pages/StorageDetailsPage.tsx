@@ -59,7 +59,17 @@ export const StorageDetailsPage: React.FC<StorageDetailsPageProps> = ({ storage 
 
           <div>
             <div className="flex justify-between text-xs font-mono mb-1">
-              <span className="text-text-primary font-medium">Ubuntu VM Host Disk (Virtual NVMe)</span>
+              <span className="text-text-primary font-medium">Postgre PgVector</span>
+              <span className="text-text-secondary">
+                {formatBytes(storage.pgvectorStore.totalBytes)} / {formatBytes(storage.pgvectorStore.quotaBytes)} ({storage.pgvectorStore.usagePct.toFixed(1)}%)
+              </span>
+            </div>
+            <ProgressBar value={storage.pgvectorStore.usagePct} size="md" />
+          </div>
+
+          <div>
+            <div className="flex justify-between text-xs font-mono mb-1">
+              <span className="text-text-primary font-medium">Ubuntu VM Host Disk ({storage.vmHeadroom.vmName})</span>
               <span className="text-text-secondary">
                 {storage.vmHeadroom.usedGb.toFixed(1)} GB / {storage.vmHeadroom.totalGb.toFixed(1)} GB ({storage.vmHeadroom.usedPct.toFixed(1)}%)
               </span>
@@ -75,11 +85,8 @@ export const StorageDetailsPage: React.FC<StorageDetailsPageProps> = ({ storage 
       {/* PostgreSQL Table Footprint */}
       <PostgresTableBreakdown tables={storage.postgresTables} />
 
-      {/* Index Memory Footprint & Local Staging */}
-      <IndexFootprintCard
-        indexes={storage.indexes}
-        localStagingMb={storage.localStaging.totalMb}
-      />
+      {/* Index Memory Footprint */}
+      <IndexFootprintCard indexes={storage.indexes} />
     </div>
   );
 };

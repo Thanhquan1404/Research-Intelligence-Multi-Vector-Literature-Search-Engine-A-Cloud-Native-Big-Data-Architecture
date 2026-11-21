@@ -4,6 +4,7 @@ import { DashboardLayout } from '../layouts/DashboardLayout';
 import { OverviewPage } from '../pages/OverviewPage';
 import { StorageDetailsPage } from '../pages/StorageDetailsPage';
 import { NodeHealthPage } from '../pages/NodeHealthPage';
+import { SystemTopologyPage } from '../pages/SystemTopologyPage';
 import { SysusrPurgePage } from '../pages/SysusrPurgePage';
 import { useTelemetry } from '../hooks/useTelemetry';
 
@@ -19,6 +20,8 @@ export const App: React.FC = () => {
         return 'Storage Analytics & Buckets';
       case 'nodes':
         return 'Distributed Node Health';
+      case 'topology':
+        return 'System Topology & Service Connectivity';
       case 'purge':
         return 'Sysusr Force-Delete Console';
       default:
@@ -52,6 +55,13 @@ export const App: React.FC = () => {
 
       {activePage === 'nodes' && (
         <NodeHealthPage nodes={snapshot.nodes} />
+      )}
+
+      {activePage === 'topology' && (
+        <SystemTopologyPage
+          onNavigateToStorage={() => setActivePage('storage')}
+          lastUpdated={snapshot.timestamp}
+        />
       )}
 
       {activePage === 'purge' && (

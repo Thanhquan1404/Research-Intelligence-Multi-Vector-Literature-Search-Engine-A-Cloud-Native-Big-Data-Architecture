@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -47,13 +48,15 @@ class MockStorageTelemetryProvider:
         pg_chk_rows = pg_emb_rows * 4
         pg_chk_bytes = int(480_000_000 + wave * 8_000_000)  # ~480 MB
         pg_idx_bytes = int(112_000_000 + wave * 2_000_000)  # ~112 MB
+        pg_total_bytes = pg_emb_bytes + pg_chk_bytes + pg_idx_bytes
+        pg_quota_bytes = 5_000_000_000  # 5 GB quota
+        pg_pct = (pg_total_bytes / pg_quota_bytes) * 100.0
 
+        vm_name = os.getenv("VM_NAME", "ngan-VM")
         vm_total_gb = 64.0
         vm_used_gb = 47.8 + (wave * 0.4)
         vm_free_gb = vm_total_gb - vm_used_gb
         vm_used_pct = (vm_used_gb / vm_total_gb) * 100.0
-
-        local_staging_mb = 142.5 + (wave * 5.0)
 
         return {
             "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -75,16 +78,16 @@ class MockStorageTelemetryProvider:
                 "chunks_rows": pg_chk_rows,
                 "chunks_bytes": pg_chk_bytes,
                 "indexes_bytes": pg_idx_bytes,
-                "total_bytes": pg_emb_bytes + pg_chk_bytes + pg_idx_bytes,
+                "total_bytes": pg_total_bytes,
+                "quota_bytes": pg_quota_bytes,
+                "pct": pg_pct,
             },
             "vm_headroom": {
+                "vm_name": vm_name,
                 "total_gb": vm_total_gb,
                 "used_gb": vm_used_gb,
                 "free_gb": vm_free_gb,
                 "used_pct": vm_used_pct,
-            },
-            "local_staging": {
-                "bytes_mb": local_staging_mb,
             },
             "nodes": [
                 {
@@ -181,36 +184,20 @@ def make_storage_panel(data: dict) -> Panel:
         f"{parquet['tables']:,} IMRaD tables",
     )
 
-    # 3. PostgreSQL Vector Tables
+    # 3. PostgreSQL PgVector Store
     table.add_row(
-        "Postgres: Paper Embeddings",
-        f"{format_bytes(pg['embeddings_bytes'])}",
-        "[bold cyan]768-dim Vectors[/bold cyan]",
-        f"{pg['embeddings_rows']:,} papers",
-    )
-
-    # 4. PostgreSQL Text Chunks
-    table.add_row(
-        "Postgres: Semantic Chunks",
-        f"{format_bytes(pg['chunks_bytes'])}",
-        "[dim]Methods & Body Text[/dim]",
-        f"{pg['chunks_rows']:,} chunks",
-    )
-
-    # 5. HNSW & GIN Indexes
-    table.add_row(
-        "Postgres: Memory Indexes",
-        f"{format_bytes(pg['indexes_bytes'])}",
-        "[bold purple]11 HNSW & GIN Indexes[/bold purple]",
-        "RAM Mapped",
+        "Postgres: PgVector Store",
+        f"{format_bytes(pg['total_bytes'])} / {format_bytes(pg['quota_bytes'])}",
+        render_progress_bar(pg["pct"]),
+        f"{pg['embeddings_rows']:,} papers • 11 idxs",
     )
 
     # Separator
     table.add_section()
 
-    # 6. VM Disk Headroom
+    # 4. VM Disk Headroom
     table.add_row(
-        "[bold]Ubuntu VM Disk Headroom[/bold]",
+        f"[bold]Ubuntu VM ({vm['vm_name']}) Disk Headroom[/bold]",
         f"{vm['used_gb']:.1f} GB / {vm['total_gb']:.1f} GB",
         render_progress_bar(vm["used_pct"]),
         f"[bold green]{vm['free_gb']:.1f} GB available[/bold green]",

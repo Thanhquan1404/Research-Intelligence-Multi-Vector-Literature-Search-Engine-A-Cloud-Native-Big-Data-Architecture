@@ -51,25 +51,26 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ snapshot }) => {
           tagText="Columnar Snappy • 3.4x compressed"
         />
 
-        {/* Card 3: PostgreSQL Vectors & Chunks */}
+        {/* Card 3: Postgre PgVector */}
         <StorageMetricCard
-          title="PostgreSQL 17 pgvector"
+          title="Postgre PgVector"
           icon={<Database className="w-4 h-4 text-accent-purple" />}
           consumedText={formatBytes(storage.pgvectorStore.totalBytes)}
-          percentage={(storage.pgvectorStore.totalBytes / (5 * 1000 * 1000 * 1000)) * 100}
+          quotaText={formatBytes(storage.pgvectorStore.quotaBytes)}
+          percentage={storage.pgvectorStore.usagePct}
           itemCountText={`${storage.pgvectorStore.embeddingsRows.toLocaleString()} vectorized papers`}
           tagText="768-dim SPECTER2 + 11 Indexes"
         />
 
         {/* Card 4: Ubuntu VM Headroom */}
         <StorageMetricCard
-          title="Ubuntu VM Disk"
+          title={`Ubuntu VM Host Disk (${storage.vmHeadroom.vmName})`}
           icon={<Server className="w-4 h-4 text-accent-green" />}
           consumedText={`${storage.vmHeadroom.usedGb.toFixed(1)} GB`}
           quotaText={`${storage.vmHeadroom.totalGb.toFixed(1)} GB`}
           percentage={storage.vmHeadroom.usedPct}
           itemCountText={`${storage.vmHeadroom.availableGb.toFixed(1)} GB available`}
-          tagText="Host: 100.124.35.38 (Virtual NVMe)"
+          tagText={`Host: ${storage.vmHeadroom.host}`}
         />
       </div>
 

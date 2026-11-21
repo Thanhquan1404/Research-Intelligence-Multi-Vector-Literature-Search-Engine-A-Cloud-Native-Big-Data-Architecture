@@ -1,7 +1,7 @@
 import React from 'react';
-import { LayoutDashboard, HardDrive, Server, Trash2, Cpu } from 'lucide-react';
+import { LayoutDashboard, HardDrive, Server, Trash2, Cpu, Network } from 'lucide-react';
 
-export type PageId = 'overview' | 'storage' | 'nodes' | 'purge';
+export type PageId = 'overview' | 'storage' | 'nodes' | 'topology' | 'purge';
 
 export interface SidebarProps {
   activePage: PageId;
@@ -34,11 +34,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <Server className="w-4 h-4" />,
     },
     {
+      id: 'topology' as PageId,
+      label: 'System Topology',
+      description: 'Live connection matrix',
+      icon: <Network className="w-4 h-4" />,
+    },
+    {
       id: 'purge' as PageId,
       label: 'Sysusr Purge',
       description: 'Privileged data cleanup',
       icon: <Trash2 className="w-4 h-4" />,
-      badge: storageWarningCount > 0 ? 'Action' : undefined,
+      badge: storageWarningCount > 0 ? 'ACTION' : undefined,
     },
   ];
 
@@ -101,29 +107,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Cluster Node Summary Footer */}
       <div className="mt-auto p-4 border-t border-border-subtle/80 bg-black/10">
         <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-2">
-          Cluster Status
+          CLUSTER STATUS
         </div>
-        <div className="space-y-1.5 text-xs text-text-secondary font-mono">
+        <div className="space-y-1.5 text-xs font-mono">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
               Node A (Mac)
             </span>
-            <span className="text-[11px] text-text-muted">Gateway</span>
+            <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
               Node B (VM)
             </span>
-            <span className="text-[11px] text-text-muted">Storage</span>
+            <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
               Node C (Win)
             </span>
-            <span className="text-[11px] text-text-muted">GPU :9555</span>
+            <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
           </div>
         </div>
       </div>

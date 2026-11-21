@@ -37,3 +37,14 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* SVG Network Dash Animation */
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.animate-dash {
+  animation: dashFlow 1.2s linear infinite;
+}

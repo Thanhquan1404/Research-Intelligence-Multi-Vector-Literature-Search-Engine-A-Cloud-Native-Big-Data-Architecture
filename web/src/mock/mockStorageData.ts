@@ -20,18 +20,16 @@ export const initialMockStorageData: StorageCapacityData = {
     chunksBytes: 512_000_000, // 512 MB
     indexesBytes: 118_000_000, // 118 MB (HNSW + GIN)
     totalBytes: 828_000_000, // 828 MB
+    quotaBytes: 5_000_000_000, // 5 GB
+    usagePct: 16.56,
   },
   vmHeadroom: {
-    host: '100.124.35.38 (Ubuntu Linux VM)',
+    vmName: 'ngan-VM',
+    host: '100.124.35.38 (ngan-VM)',
     totalGb: 64.0,
     usedGb: 48.2,
     availableGb: 15.8,
     usedPct: 75.31,
-  },
-  localStaging: {
-    rawPdfCacheMb: 85.4,
-    extractedJsonMb: 62.1,
-    totalMb: 147.5,
   },
   bucketsBreakdown: [
     {

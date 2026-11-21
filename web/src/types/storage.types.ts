@@ -44,18 +44,16 @@ export interface StorageCapacityData {
     chunksBytes: number;
     indexesBytes: number;
     totalBytes: number;
+    quotaBytes: number;
+    usagePct: number;
   };
   vmHeadroom: {
+    vmName: string;
     host: string;
     totalGb: number;
     usedGb: number;
     availableGb: number;
     usedPct: number;
-  };
-  localStaging: {
-    rawPdfCacheMb: number;
-    extractedJsonMb: number;
-    totalMb: number;
   };
   bucketsBreakdown: BucketDetail[];
   postgresTables: PostgresTableDetail[];

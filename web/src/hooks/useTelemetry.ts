@@ -89,21 +89,16 @@ export function useTelemetry(intervalMs: number = 2000) {
         };
       }
       if (tier === 'vectors' || tier === 'all') {
+        const remainingBytes = 15_000_000;
         updatedStorage.pgvectorStore = {
           ...updatedStorage.pgvectorStore,
           embeddingsRows: 0,
           embeddingsBytes: 0,
           chunksRows: 0,
           chunksBytes: 0,
-          indexesBytes: 15_000_000,
-          totalBytes: 15_000_000,
-        };
-      }
-      if (tier === 'local_staging' || tier === 'all') {
-        updatedStorage.localStaging = {
-          rawPdfCacheMb: 0,
-          extractedJsonMb: 0,
-          totalMb: 0,
+          indexesBytes: remainingBytes,
+          totalBytes: remainingBytes,
+          usagePct: (remainingBytes / updatedStorage.pgvectorStore.quotaBytes) * 100,
         };
       }
 
