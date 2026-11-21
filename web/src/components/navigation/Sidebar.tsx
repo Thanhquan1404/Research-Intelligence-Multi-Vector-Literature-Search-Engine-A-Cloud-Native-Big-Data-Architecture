@@ -1,7 +1,23 @@
 import React from 'react';
-import { LayoutDashboard, HardDrive, Server, Trash2, Cpu, Network } from 'lucide-react';
+import {
+  LayoutDashboard,
+  HardDrive,
+  Server,
+  Trash2,
+  Cpu,
+  Network,
+  Search,
+  Settings,
+} from 'lucide-react';
 
-export type PageId = 'overview' | 'storage' | 'nodes' | 'topology' | 'purge';
+export type PageId =
+  | 'overview'
+  | 'storage'
+  | 'nodes'
+  | 'topology'
+  | 'search'
+  | 'purge'
+  | 'settings';
 
 export interface SidebarProps {
   activePage: PageId;
@@ -40,11 +56,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <Network className="w-4 h-4" />,
     },
     {
+      id: 'search' as PageId,
+      label: 'Search',
+      description: 'Multi-vector AI engine',
+      icon: <Search className="w-4 h-4" />,
+    },
+    {
       id: 'purge' as PageId,
       label: 'Sysusr Purge',
       description: 'Privileged data cleanup',
       icon: <Trash2 className="w-4 h-4" />,
       badge: storageWarningCount > 0 ? 'ACTION' : undefined,
+    },
+    {
+      id: 'settings' as PageId,
+      label: 'Settings',
+      description: 'Engine configurations',
+      icon: <Settings className="w-4 h-4" />,
     },
   ];
 
