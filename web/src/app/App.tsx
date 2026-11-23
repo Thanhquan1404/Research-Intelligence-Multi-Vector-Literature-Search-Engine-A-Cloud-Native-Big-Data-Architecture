@@ -35,7 +35,7 @@ export const App: React.FC = () => {
   };
 
   const maxUsagePct = Math.max(
-    snapshot.storage.rawPdfBucket.usagePct,
+    snapshot.storage.rawPdfBucket.usagePct ?? 0,
     snapshot.storage.vmHeadroom.usedPct
   );
 
@@ -55,7 +55,7 @@ export const App: React.FC = () => {
       )}
 
       {activePage === 'storage' && (
-        <StorageDetailsPage storage={snapshot.storage} />
+        <StorageDetailsPage />
       )}
 
       {activePage === 'nodes' && (

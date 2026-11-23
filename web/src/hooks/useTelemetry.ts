@@ -23,7 +23,8 @@ export function useTelemetry(intervalMs: number = 2000) {
 
       setSnapshot((prev) => {
         const rawBytes = Math.round(14_680_000_000 + wave * 120_000_000);
-        const rawPct = (rawBytes / prev.storage.rawPdfBucket.quotaBytes) * 100;
+        const rawQuota = prev.storage.rawPdfBucket.quotaBytes ?? 20_000_000_000;
+        const rawPct = (rawBytes / rawQuota) * 100;
         const vmUsedGb = 48.2 + wave * 0.15;
         const vmPct = (vmUsedGb / prev.storage.vmHeadroom.totalGb) * 100;
 
@@ -98,7 +99,7 @@ export function useTelemetry(intervalMs: number = 2000) {
           chunksBytes: 0,
           indexesBytes: remainingBytes,
           totalBytes: remainingBytes,
-          usagePct: (remainingBytes / updatedStorage.pgvectorStore.quotaBytes) * 100,
+          usagePct: (remainingBytes / (updatedStorage.pgvectorStore.quotaBytes ?? 5_000_000_000)) * 100,
         };
       }
 

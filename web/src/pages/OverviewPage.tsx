@@ -34,8 +34,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ snapshot }) => {
           title="MinIO Raw PDFs"
           icon={<HardDrive className="w-4 h-4 text-accent-teal" />}
           consumedText={formatBytes(storage.rawPdfBucket.bytes)}
-          quotaText={formatBytes(storage.rawPdfBucket.quotaBytes)}
-          percentage={storage.rawPdfBucket.usagePct}
+          quotaText={storage.rawPdfBucket.quotaBytes ? formatBytes(storage.rawPdfBucket.quotaBytes) : undefined}
+          percentage={storage.rawPdfBucket.usagePct ?? 0}
           itemCountText={`${storage.rawPdfBucket.objectCount.toLocaleString()} PDF files`}
           tagText="~2-5 MB/paper • Prune candidate"
         />
@@ -45,9 +45,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ snapshot }) => {
           title="MinIO Parquet Lake"
           icon={<FileSpreadsheet className="w-4 h-4 text-accent-blue" />}
           consumedText={formatBytes(storage.parquetLakeBucket.bytes)}
-          quotaText={formatBytes(storage.parquetLakeBucket.quotaBytes)}
-          percentage={storage.parquetLakeBucket.usagePct}
-          itemCountText={`${storage.parquetLakeBucket.tableCount.toLocaleString()} IMRaD tables`}
+          quotaText={storage.parquetLakeBucket.quotaBytes ? formatBytes(storage.parquetLakeBucket.quotaBytes) : undefined}
+          percentage={storage.parquetLakeBucket.usagePct ?? 0}
+          itemCountText={`${(storage.parquetLakeBucket.tableCount ?? storage.parquetLakeBucket.objectCount ?? 0).toLocaleString()} IMRaD tables`}
           tagText="Columnar Snappy • 3.4x compressed"
         />
 
@@ -56,8 +56,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ snapshot }) => {
           title="Postgre PgVector"
           icon={<Database className="w-4 h-4 text-accent-purple" />}
           consumedText={formatBytes(storage.pgvectorStore.totalBytes)}
-          quotaText={formatBytes(storage.pgvectorStore.quotaBytes)}
-          percentage={storage.pgvectorStore.usagePct}
+          quotaText={storage.pgvectorStore.quotaBytes ? formatBytes(storage.pgvectorStore.quotaBytes) : undefined}
+          percentage={storage.pgvectorStore.usagePct ?? 0}
           itemCountText={`${storage.pgvectorStore.embeddingsRows.toLocaleString()} vectorized papers`}
           tagText="768-dim SPECTER2 + 11 Indexes"
         />

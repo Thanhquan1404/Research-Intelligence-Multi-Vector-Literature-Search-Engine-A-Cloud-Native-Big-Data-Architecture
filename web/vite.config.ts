@@ -13,5 +13,11 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    proxy: {
+      '/api/v1': {
+        target: process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8001',
+        changeOrigin: true,
+      },
+    },
   },
 });

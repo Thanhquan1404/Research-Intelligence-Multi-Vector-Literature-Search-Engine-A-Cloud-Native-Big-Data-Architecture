@@ -1,3 +1,12 @@
+export interface ApiResponseEnvelope<T> {
+  status_code: number;
+  success: boolean;
+  message: string;
+  data: T;
+  timestamp: string;
+  correlation_id?: string;
+}
+
 export interface BucketDetail {
   name: string;
   bytes: number;
@@ -19,7 +28,7 @@ export interface PostgresTableDetail {
 export interface IndexDetail {
   indexName: string;
   tableName: string;
-  type: 'HNSW_COSINE' | 'GIN_FTS' | 'BTREE_PRIMARY';
+  type: 'HNSW_COSINE' | 'GIN_FTS' | 'BTREE_PRIMARY' | string;
   sizeBytes: number;
   inMemory: boolean;
 }
@@ -27,15 +36,18 @@ export interface IndexDetail {
 export interface StorageCapacityData {
   rawPdfBucket: {
     bytes: number;
-    quotaBytes: number;
-    usagePct: number;
     objectCount: number;
+    lastIngestedAt?: string;
+    quotaBytes?: number;
+    usagePct?: number;
   };
   parquetLakeBucket: {
     bytes: number;
-    quotaBytes: number;
-    usagePct: number;
-    tableCount: number;
+    objectCount?: number;
+    tableCount?: number;
+    lastIngestedAt?: string;
+    quotaBytes?: number;
+    usagePct?: number;
   };
   pgvectorStore: {
     embeddingsRows: number;
@@ -44,8 +56,8 @@ export interface StorageCapacityData {
     chunksBytes: number;
     indexesBytes: number;
     totalBytes: number;
-    quotaBytes: number;
-    usagePct: number;
+    quotaBytes?: number;
+    usagePct?: number;
   };
   vmHeadroom: {
     vmName: string;
@@ -58,4 +70,71 @@ export interface StorageCapacityData {
   bucketsBreakdown: BucketDetail[];
   postgresTables: PostgresTableDetail[];
   indexes: IndexDetail[];
+}
+
+export interface StorageDomainUtilizationPayload {
+  raw_pdf_bucket: {
+    bytes: number;
+    object_count: number;
+    last_ingested_at?: string;
+  };
+  parquet_lake_bucket: {
+    bytes: number;
+    object_count: number;
+    last_ingested_at?: string;
+  };
+  pgvector_store: {
+    embeddings_rows: number;
+    embeddings_bytes: number;
+    chunks_rows: number;
+    chunks_bytes: number;
+    indexes_bytes: number;
+    total_bytes: number;
+  };
+  vm_host_disk: {
+    vm_name: string;
+    host: string;
+    total_bytes: number;
+    used_bytes: number;
+    available_bytes: number;
+    used_pct: number;
+  };
+}
+
+export interface MinioBucketsPayload {
+  endpoint: string;
+  total_buckets: number;
+  buckets: Array<{
+    name: string;
+    bytes: number;
+    object_count: number;
+    avg_size_bytes: number;
+    last_ingested_at?: string;
+    format: string;
+  }>;
+}
+
+export interface PostgresTablesPayload {
+  database: string;
+  pgbouncer_endpoint: string;
+  tables: Array<{
+    table_name: string;
+    row_count: number;
+    data_bytes: number;
+    index_bytes: number;
+    total_bytes: number;
+    notes: string;
+  }>;
+}
+
+export interface VectorIndexesPayload {
+  total_indexes: number;
+  total_index_bytes: number;
+  indexes: Array<{
+    index_name: string;
+    table_name: string;
+    index_type: string;
+    size_bytes: number;
+    in_memory: boolean;
+  }>;
 }
