@@ -12,9 +12,17 @@ from src.application.Features.storage.VectorIndexFootprintHandler import (
     VectorIndexFootprintHandler,
 )
 
-_handler_provider: Callable[[], VectorIndexFootprintHandler] = (
-    lambda: VectorIndexFootprintHandler()
-)
+def _create_default_handler() -> VectorIndexFootprintHandler:
+    from src.infrastructure.adapters.postgresql_storage_telemetry_adapter import (
+        PostgresqlStorageTelemetryAdapter,
+    )
+
+    return VectorIndexFootprintHandler(
+        postgres_port=PostgresqlStorageTelemetryAdapter()
+    )
+
+
+_handler_provider: Callable[[], VectorIndexFootprintHandler] = _create_default_handler
 
 
 def set_vector_index_handler_provider(

@@ -63,14 +63,16 @@ export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDeta
           totalBytes: d.pgvector_store.total_bytes,
         };
 
-        next.vmHeadroom = {
-          vmName: d.vm_host_disk.vm_name,
-          host: d.vm_host_disk.host,
-          totalGb: d.vm_host_disk.total_bytes / 1024 ** 3,
-          usedGb: d.vm_host_disk.used_bytes / 1024 ** 3,
-          availableGb: d.vm_host_disk.available_bytes / 1024 ** 3,
-          usedPct: d.vm_host_disk.used_pct,
-        };
+        if (d.vm_host_disk) {
+          next.vmHeadroom = {
+            vmName: d.vm_host_disk.vm_name,
+            host: d.vm_host_disk.host,
+            totalGb: d.vm_host_disk.total_bytes / 1024 ** 3,
+            usedGb: d.vm_host_disk.used_bytes / 1024 ** 3,
+            availableGb: d.vm_host_disk.available_bytes / 1024 ** 3,
+            usedPct: d.vm_host_disk.used_pct,
+          };
+        }
       }
 
       // 2. Process Section 2: MinIO Buckets

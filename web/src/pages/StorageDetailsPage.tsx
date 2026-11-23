@@ -4,10 +4,9 @@ import { useStorageDetails } from '../hooks/useStorageDetails';
 import { BucketBreakdownTable } from '../features/storage/BucketBreakdownTable';
 import { PostgresTableBreakdown } from '../features/storage/PostgresTableBreakdown';
 import { IndexFootprintCard } from '../features/storage/IndexFootprintCard';
-import { ProgressBar } from '../components/ui/ProgressBar';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
-import { PieChart, HardDrive, Database, Server, RefreshCw } from 'lucide-react';
+import { PieChart, HardDrive, Database, RefreshCw } from 'lucide-react';
 import { formatBytes } from '../utils/formatBytes';
 
 export interface StorageDetailsPageProps {
@@ -91,7 +90,7 @@ export const StorageDetailsPage: React.FC<StorageDetailsPageProps> = ({ storage:
             <span>Storage Domain Quota Utilization</span>
           </CardTitle>
           <span className="text-xs text-text-muted font-mono">
-            Host Headroom: 70% Amber Warning • 85% Red Critical
+            Live VM Telemetry • Observable Lake & Vector Stores
           </span>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -162,32 +161,6 @@ export const StorageDetailsPage: React.FC<StorageDetailsPageProps> = ({ storage:
                 Relational Footprint
               </div>
             </div>
-          </div>
-
-          {/* Ubuntu VM Host Disk (ONLY entity with maximum capacity & real progress bar) */}
-          <div className="pt-2">
-            <div className="flex items-center justify-between text-xs font-mono mb-1.5">
-              <span className="text-text-primary font-bold flex items-center gap-1.5">
-                <Server className="w-3.5 h-3.5 text-accent-amber" />
-                <span>Ubuntu VM Host Disk ({storage.vmHeadroom.vmName})</span>
-              </span>
-              <span className="text-text-secondary">
-                {storage.vmHeadroom.usedGb.toFixed(1)} GB / {storage.vmHeadroom.totalGb.toFixed(1)} GB (
-                <strong
-                  className={
-                    storage.vmHeadroom.usedPct >= 85
-                      ? 'text-accent-red font-bold'
-                      : storage.vmHeadroom.usedPct >= 70
-                      ? 'text-accent-amber font-bold'
-                      : 'text-accent-green'
-                  }
-                >
-                  {storage.vmHeadroom.usedPct.toFixed(1)}%
-                </strong>
-                )
-              </span>
-            </div>
-            <ProgressBar value={storage.vmHeadroom.usedPct} size="md" />
           </div>
         </CardContent>
       </Card>

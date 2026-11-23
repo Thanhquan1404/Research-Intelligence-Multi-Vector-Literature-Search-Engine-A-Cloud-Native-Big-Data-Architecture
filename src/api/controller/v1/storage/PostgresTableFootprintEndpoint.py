@@ -12,9 +12,17 @@ from src.application.Features.storage.PostgresTableFootprintHandler import (
     PostgresTableFootprintHandler,
 )
 
-_handler_provider: Callable[[], PostgresTableFootprintHandler] = (
-    lambda: PostgresTableFootprintHandler()
-)
+def _create_default_handler() -> PostgresTableFootprintHandler:
+    from src.infrastructure.adapters.postgresql_storage_telemetry_adapter import (
+        PostgresqlStorageTelemetryAdapter,
+    )
+
+    return PostgresTableFootprintHandler(
+        postgres_port=PostgresqlStorageTelemetryAdapter()
+    )
+
+
+_handler_provider: Callable[[], PostgresTableFootprintHandler] = _create_default_handler
 
 
 def set_postgres_table_handler_provider(

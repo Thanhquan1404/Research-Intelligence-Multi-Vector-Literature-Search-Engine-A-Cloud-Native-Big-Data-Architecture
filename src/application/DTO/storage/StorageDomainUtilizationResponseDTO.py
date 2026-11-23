@@ -33,24 +33,12 @@ class PgvectorStoreSummaryDTO(BaseModel):
     total_bytes: int = Field(description="Total relation disk footprint of vector database")
 
 
-class VmHostHeadroomSummaryDTO(BaseModel):
-    """Telemetry metrics for the Ubuntu VM host filesystem headroom. ONLY entity with maximum capacity."""
-
-    vm_name: str = Field(description="Hostname or label of the virtual machine")
-    host: str = Field(description="IP or network address of VM host")
-    total_bytes: int = Field(description="Total capacity of VM host filesystem volume in bytes")
-    used_bytes: int = Field(description="Consumed capacity of VM host filesystem in bytes")
-    available_bytes: int = Field(description="Free remaining headroom on VM host filesystem in bytes")
-    used_pct: float = Field(description="Usage percentage of VM host disk volume")
-
-
 class StorageDomainUtilizationDataDTO(BaseModel):
-    """Hierarchical payload containing domain utilization metrics across the 4 storage zones."""
+    """Hierarchical payload containing domain utilization metrics across the 3 observable storage zones."""
 
     raw_pdf_bucket: RawPdfBucketSummaryDTO = Field(description="MinIO Raw PDFs bucket consumption")
     parquet_lake_bucket: ParquetLakeBucketSummaryDTO = Field(description="MinIO Parquet lake consumption")
     pgvector_store: PgvectorStoreSummaryDTO = Field(description="PostgreSQL pgvector storage consumption")
-    vm_host_disk: VmHostHeadroomSummaryDTO = Field(description="Ubuntu VM host disk headroom and quota")
 
 
 class StorageDomainUtilizationResponseDTO(ApiResponseEnvelope[StorageDomainUtilizationDataDTO]):

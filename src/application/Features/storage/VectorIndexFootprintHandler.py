@@ -10,49 +10,38 @@ from src.application.DTO.storage.VectorIndexFootprintResponseDTO import (
     VectorIndexFootprintResponseDTO,
     VectorIndexItemDTO,
 )
+from src.domain.ports.postgres_storage_telemetry_port import (
+    PostgresStorageTelemetryPort,
+)
 
 
 class VectorIndexFootprintHandler:
     """Orchestrates the retrieval of vector (HNSW) and text (GIN) index footprints."""
 
-    def __init__(self) -> None:
-        pass
+    def __init__(
+        self,
+        postgres_port: PostgresStorageTelemetryPort | None = None,
+    ) -> None:
+        self._postgres_port = postgres_port
 
     def handle(self) -> VectorIndexFootprintResponseDTO:
         """Fetch index metrics and construct standardized response envelope."""
         now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
         correlation_id = f"req-idx-{uuid.uuid4().hex[:8]}"
 
-        indexes = [
-            VectorIndexItemDTO(
-                index_name="idx_arxiv_paper_vector_hnsw",
-                table_name="arxiv_paper_embeddings",
-                index_type="HNSW_COSINE",
-                size_bytes=38_500_000,
-                in_memory=True,
-            ),
-            VectorIndexItemDTO(
-                index_name="idx_arxiv_abstract_vector_hnsw",
-                table_name="arxiv_paper_embeddings",
-                index_type="HNSW_COSINE",
-                size_bytes=35_500_000,
-                in_memory=True,
-            ),
-            VectorIndexItemDTO(
-                index_name="idx_arxiv_chunks_vector_hnsw",
-                table_name="arxiv_paper_chunks",
-                index_type="HNSW_COSINE",
-                size_bytes=26_000_000,
-                in_memory=True,
-            ),
-            VectorIndexItemDTO(
-                index_name="idx_arxiv_chunks_fts_gin",
-                table_name="arxiv_paper_chunks",
-                index_type="GIN_FTS",
-                size_bytes=18_000_000,
-                in_memory=False,
-            ),
-        ]
+        if self._postgres_port is not None:
+            raw_indexes = self._postgres_port.get_vector_index_footprints()
+            indexes = [
+                VectorIndexItemDTO(
+                    index_name=i.get("index_name", ""),
+                    table_name=i.get("table_name", ""),
+                    index_type=i.get("index_type", "UNKNOWN"),
+                    size_bytes=i.get("size_bytes", 0),
+                )
+                for i in raw_indexes
+            ]
+        else:
+            indexes = []
 
         total_bytes = sum(i.size_bytes for i in indexes)
 

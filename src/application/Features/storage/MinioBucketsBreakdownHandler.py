@@ -11,45 +11,40 @@ from src.application.DTO.storage.MinioBucketsBreakdownResponseDTO import (
     MinioBucketsBreakdownDataDTO,
     MinioBucketsBreakdownResponseDTO,
 )
+from src.domain.ports.minio_storage_telemetry_port import MinioStorageTelemetryPort
 
 
 class MinioBucketsBreakdownHandler:
     """Orchestrates the retrieval of MinIO bucket storage metrics."""
 
-    def __init__(self, endpoint_url: str | None = None) -> None:
-        self._endpoint_url = endpoint_url or os.getenv("MINIO_ENDPOINT", "http://100.124.35.38:9000")
+    def __init__(
+        self,
+        minio_port: MinioStorageTelemetryPort | None = None,
+        endpoint_url: str | None = None,
+    ) -> None:
+        self._minio_port = minio_port
+        self._endpoint_url = endpoint_url or os.getenv("MINIO_ENDPOINT", "100.124.35.38:9000")
 
     def handle(self) -> MinioBucketsBreakdownResponseDTO:
         """Fetch bucket metrics and construct standardized response envelope."""
         now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
         correlation_id = f"req-minio-{uuid.uuid4().hex[:8]}"
 
-        buckets = [
-            MinioBucketItemDTO(
-                name="raw-arxiv-pdfs",
-                bytes=14_680_000_000,
-                object_count=3512,
-                avg_size_bytes=4_180_000,
-                last_ingested_at="2026-11-21T08:09:12Z",
-                format="None (Raw PDF Binary)",
-            ),
-            MinioBucketItemDTO(
-                name="arxiv-parquet-lake",
-                bytes=438_000_000,
-                object_count=3512,
-                avg_size_bytes=124_700,
-                last_ingested_at="2026-11-21T08:09:15Z",
-                format="Snappy Columnar (3.4x)",
-            ),
-            MinioBucketItemDTO(
-                name="arxiv-models",
-                bytes=840_000_000,
-                object_count=2,
-                avg_size_bytes=420_000_000,
-                last_ingested_at="2026-11-19T14:20:00Z",
-                format="PyTorch Checkpoint",
-            ),
-        ]
+        if self._minio_port is not None:
+            raw_buckets = self._minio_port.list_all_buckets_telemetry()
+            buckets = [
+                MinioBucketItemDTO(
+                    name=b.get("name", ""),
+                    bytes=b.get("bytes", 0),
+                    object_count=b.get("object_count", 0),
+                    avg_size_bytes=b.get("avg_size_bytes", 0),
+                    last_ingested_at=b.get("last_ingested_at"),
+                    format=b.get("format", "Standard"),
+                )
+                for b in raw_buckets
+            ]
+        else:
+            buckets = []
 
         data = MinioBucketsBreakdownDataDTO(
             endpoint=self._endpoint_url,

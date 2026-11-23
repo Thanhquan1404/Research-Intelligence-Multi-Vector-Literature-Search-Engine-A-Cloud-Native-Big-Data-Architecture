@@ -12,9 +12,21 @@ from src.application.Features.storage.StorageDomainUtilizationHandler import (
     StorageDomainUtilizationHandler,
 )
 
-_handler_provider: Callable[[], StorageDomainUtilizationHandler] = (
-    lambda: StorageDomainUtilizationHandler()
-)
+def _create_default_handler() -> StorageDomainUtilizationHandler:
+    from src.infrastructure.adapters.minio_s3_storage_telemetry_adapter import (
+        MinioS3StorageTelemetryAdapter,
+    )
+    from src.infrastructure.adapters.postgresql_storage_telemetry_adapter import (
+        PostgresqlStorageTelemetryAdapter,
+    )
+
+    return StorageDomainUtilizationHandler(
+        minio_port=MinioS3StorageTelemetryAdapter(),
+        postgres_port=PostgresqlStorageTelemetryAdapter(),
+    )
+
+
+_handler_provider: Callable[[], StorageDomainUtilizationHandler] = _create_default_handler
 
 
 def set_storage_domain_handler_provider(

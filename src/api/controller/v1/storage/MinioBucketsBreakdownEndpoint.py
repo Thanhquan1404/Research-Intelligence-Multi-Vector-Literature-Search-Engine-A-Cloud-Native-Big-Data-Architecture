@@ -12,9 +12,15 @@ from src.application.Features.storage.MinioBucketsBreakdownHandler import (
     MinioBucketsBreakdownHandler,
 )
 
-_handler_provider: Callable[[], MinioBucketsBreakdownHandler] = (
-    lambda: MinioBucketsBreakdownHandler()
-)
+def _create_default_handler() -> MinioBucketsBreakdownHandler:
+    from src.infrastructure.adapters.minio_s3_storage_telemetry_adapter import (
+        MinioS3StorageTelemetryAdapter,
+    )
+
+    return MinioBucketsBreakdownHandler(minio_port=MinioS3StorageTelemetryAdapter())
+
+
+_handler_provider: Callable[[], MinioBucketsBreakdownHandler] = _create_default_handler
 
 
 def set_minio_buckets_handler_provider(

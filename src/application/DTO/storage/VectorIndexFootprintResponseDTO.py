@@ -13,7 +13,6 @@ class VectorIndexItemDTO(BaseModel):
     table_name: str = Field(description="Associated base table name")
     index_type: str = Field(description="Access method (HNSW_COSINE, GIN_FTS, BTREE)")
     size_bytes: int = Field(description="Disk footprint of index in bytes")
-    in_memory: bool = Field(default=True, description="Indicates whether index fits within allocated RAM buffers")
 
 
 class VectorIndexFootprintDataDTO(BaseModel):

@@ -11,6 +11,9 @@ from src.application.DTO.storage.PostgresTableFootprintResponseDTO import (
     PostgresTableFootprintResponseDTO,
     PostgresTableItemDTO,
 )
+from src.domain.ports.postgres_storage_telemetry_port import (
+    PostgresStorageTelemetryPort,
+)
 
 
 class PostgresTableFootprintHandler:
@@ -18,10 +21,12 @@ class PostgresTableFootprintHandler:
 
     def __init__(
         self,
+        postgres_port: PostgresStorageTelemetryPort | None = None,
         dbname: str | None = None,
         pgbouncer_endpoint: str | None = None,
     ) -> None:
-        self._dbname = dbname or os.getenv("PG_DATABASE", "arxiv_vectors")
+        self._postgres_port = postgres_port
+        self._dbname = dbname or os.getenv("PGVECTOR_DB", "arxiv_vectors")
         pg_host = os.getenv("PGBOUNCER_HOST", "100.124.35.38")
         pg_port = os.getenv("PGBOUNCER_PORT", "6432")
         self._pgbouncer_endpoint = pgbouncer_endpoint or f"{pg_host}:{pg_port}"
@@ -31,24 +36,21 @@ class PostgresTableFootprintHandler:
         now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
         correlation_id = f"req-pg-{uuid.uuid4().hex[:8]}"
 
-        tables = [
-            PostgresTableItemDTO(
-                table_name="arxiv_paper_embeddings",
-                row_count=3512,
-                data_bytes=198_000_000,
-                index_bytes=74_000_000,
-                total_bytes=272_000_000,
-                notes="768-dim SPECTER2 Paper & Abstract Vectors",
-            ),
-            PostgresTableItemDTO(
-                table_name="arxiv_paper_chunks",
-                row_count=14048,
-                data_bytes=512_000_000,
-                index_bytes=44_000_000,
-                total_bytes=556_000_000,
-                notes="Semantic sections (Methodology, Experiments)",
-            ),
-        ]
+        if self._postgres_port is not None:
+            raw_tables = self._postgres_port.get_table_footprints()
+            tables = [
+                PostgresTableItemDTO(
+                    table_name=t.get("table_name", ""),
+                    row_count=t.get("row_count", 0),
+                    data_bytes=t.get("data_bytes", 0),
+                    index_bytes=t.get("index_bytes", 0),
+                    total_bytes=t.get("total_bytes", 0),
+                    notes=t.get("notes", ""),
+                )
+                for t in raw_tables
+            ]
+        else:
+            tables = []
 
         data = PostgresTableFootprintDataDTO(
             database=self._dbname,

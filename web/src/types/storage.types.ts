@@ -30,7 +30,7 @@ export interface IndexDetail {
   tableName: string;
   type: 'HNSW_COSINE' | 'GIN_FTS' | 'BTREE_PRIMARY' | string;
   sizeBytes: number;
-  inMemory: boolean;
+  inMemory?: boolean;
 }
 
 export interface StorageCapacityData {
@@ -91,7 +91,7 @@ export interface StorageDomainUtilizationPayload {
     indexes_bytes: number;
     total_bytes: number;
   };
-  vm_host_disk: {
+  vm_host_disk?: {
     vm_name: string;
     host: string;
     total_bytes: number;
@@ -135,6 +135,6 @@ export interface VectorIndexesPayload {
     table_name: string;
     index_type: string;
     size_bytes: number;
-    in_memory: boolean;
+    in_memory?: boolean;
   }>;
 }

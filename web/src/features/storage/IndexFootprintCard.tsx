@@ -40,7 +40,7 @@ export const IndexFootprintCard: React.FC<IndexFootprintCardProps> = ({ indexes 
                 {formatBytes(idx.sizeBytes)}
               </div>
               <span className="text-[10px] text-accent-teal uppercase font-mono">
-                {idx.inMemory ? 'In RAM' : 'On Disk'}
+                {idx.inMemory !== undefined ? (idx.inMemory ? 'In RAM' : 'On Disk') : idx.type}
               </span>
             </div>
           </div>
