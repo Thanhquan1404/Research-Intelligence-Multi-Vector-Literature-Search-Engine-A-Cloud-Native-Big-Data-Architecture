@@ -23,6 +23,12 @@ from src.api.controller.v1.storage.PostgresTableFootprintEndpoint import (
 from src.api.controller.v1.storage.VectorIndexFootprintEndpoint import (
     router as vector_indexes_router,
 )
+from src.api.controller.v1.nodes.NodeHealthOverviewEndpoint import (
+    router as node_health_router,
+)
+from src.api.controller.v1.nodes.MeshLatencyMatrixEndpoint import (
+    router as mesh_matrix_router,
+)
 from src.application.Features.search.MultiVectorSearchHandler import (
     MultiVectorSearchHandler,
 )
@@ -62,6 +68,8 @@ def create_fastapi_app(
     app.include_router(minio_buckets_router, prefix="/api/v1")
     app.include_router(postgres_tables_router, prefix="/api/v1")
     app.include_router(vector_indexes_router, prefix="/api/v1")
+    app.include_router(node_health_router, prefix="/api/v1")
+    app.include_router(mesh_matrix_router, prefix="/api/v1")
 
     @app.get("/health", tags=["Observability"])
     def health_check() -> dict[str, str]:

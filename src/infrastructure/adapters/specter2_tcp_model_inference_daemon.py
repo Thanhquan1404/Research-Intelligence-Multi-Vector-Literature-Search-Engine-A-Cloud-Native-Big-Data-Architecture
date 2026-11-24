@@ -110,6 +110,19 @@ class Specter2TcpModelInferenceDaemon:
                     client_sock.sendall(unauthorized_resp)
                     return
 
+            cmd = req.get("command")
+            if cmd in ("METRICS", "HEALTH"):
+                metrics_data = self._collect_system_metrics()
+                resp = json.dumps(
+                    {
+                        "status": "OK",
+                        "metrics": metrics_data,
+                    },
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                client_sock.sendall(resp)
+                return
+
             texts: list[str] = req.get("texts", [])
             vectors = self._adapter.embed_texts(texts)
             resp = json.dumps(
@@ -133,6 +146,41 @@ class Specter2TcpModelInferenceDaemon:
                 client_sock.close()
             except Exception:
                 pass
+
+    def _collect_system_metrics(self) -> dict[str, Any]:
+        """Collect live host, CUDA GPU, CPU, and RAM telemetry."""
+        import platform
+        res: dict[str, Any] = {
+            "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
+            "cpu_pct": None,
+            "memory_mb": None,
+            "vram_mb": None,
+            "vram_total_mb": None,
+            "gpu_name": None,
+            "cuda_available": False,
+        }
+        try:
+            import psutil
+            res["cpu_pct"] = round(psutil.cpu_percent(interval=None), 1)
+            vm = psutil.virtual_memory()
+            res["memory_mb"] = round(vm.used / (1024**2), 1)
+            res["total_memory_mb"] = round(vm.total / (1024**2), 1)
+        except Exception:
+            pass
+
+        try:
+            import torch
+            if torch.cuda.is_available():
+                res["cuda_available"] = True
+                res["gpu_name"] = torch.cuda.get_device_name(0)
+                res["vram_mb"] = round(torch.cuda.memory_allocated(0) / (1024**2), 1)
+                res["vram_reserved_mb"] = round(torch.cuda.memory_reserved(0) / (1024**2), 1)
+                props = torch.cuda.get_device_properties(0)
+                res["vram_total_mb"] = round(getattr(props, "total_memory", 0) / (1024**2), 1)
+        except Exception:
+            pass
+
+        return res
 
     def stop(self) -> None:
         """Stop listening and terminate server."""

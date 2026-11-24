@@ -59,7 +59,7 @@ export const App: React.FC = () => {
       )}
 
       {activePage === 'nodes' && (
-        <NodeHealthPage nodes={snapshot.nodes} />
+        <NodeHealthPage />
       )}
 
       {activePage === 'topology' && (
