@@ -29,6 +29,7 @@ class MockLiveExtractor:
 
 
 import socket
+import scripts.environment_bootstrap  # Ensures .env is loaded
 
 
 def _is_broker_available(host: str = "localhost", port: int = 9092) -> bool:
@@ -39,7 +40,20 @@ def _is_broker_available(host: str = "localhost", port: int = 9092) -> bool:
         return False
 
 
-@unittest.skipUnless(_is_broker_available(), "Live Kafka broker is not running on localhost:9092")
+def _is_minio_available() -> bool:
+    try:
+        cfg = MinioStorageServiceConfig.from_env()
+        host, port_str = cfg.endpoint_url.split(":")
+        with socket.create_connection((host, int(port_str)), timeout=1.0):
+            return True
+    except Exception:
+        return False
+
+
+@unittest.skipUnless(
+    _is_broker_available() and _is_minio_available(),
+    "Live Kafka broker or MinIO storage is not running.",
+)
 class TestLiveKafkaMinioPipeline(unittest.TestCase):
     """Verify live Kafka topic publishing, MinIO Drop-and-Burn, and Parquet persistence."""
 
@@ -48,10 +62,7 @@ class TestLiveKafkaMinioPipeline(unittest.TestCase):
             enabled=True,
             bootstrap_servers="localhost:9092",
         )
-        self.minio_config = MinioStorageServiceConfig(
-            enabled=True,
-            endpoint_url="localhost:9000",
-        )
+        self.minio_config = MinioStorageServiceConfig.from_env()
         self.container = PipelineDependencyInjectionContainer(
             kafka_config=self.kafka_config,
             minio_config=self.minio_config,

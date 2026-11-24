@@ -20,3 +20,11 @@ def ensure_project_paths() -> Path:
 
 
 PROJECT_ROOT = ensure_project_paths()
+
+try:
+    from src.shared.dot_env_file_loader import load_dot_env
+
+    load_dot_env(PROJECT_ROOT / ".env", override=False)
+except Exception:
+    pass
+
