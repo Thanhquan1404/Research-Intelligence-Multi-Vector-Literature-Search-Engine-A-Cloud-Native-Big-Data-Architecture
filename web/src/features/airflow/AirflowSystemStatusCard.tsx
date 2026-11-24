@@ -44,6 +44,9 @@ export const AirflowSystemStatusCard: React.FC<AirflowSystemStatusCardProps> = (
             <span className="w-1.5 h-1.5 rounded-full bg-accent-green inline-block animate-pulse" />
             <span>{status.databaseStatus}</span>
           </div>
+          <div className="text-[9px] font-mono text-text-muted truncate max-w-full">
+            Node B (5432)
+          </div>
         </div>
 
         {/* Tile 3: Executor */}
@@ -54,6 +57,9 @@ export const AirflowSystemStatusCard: React.FC<AirflowSystemStatusCardProps> = (
           <div className="text-xs font-semibold text-text-primary">Executor</div>
           <div className="text-[11px] font-mono text-text-secondary font-medium">
             {status.executorType}
+          </div>
+          <div className="text-[9px] font-mono text-text-muted truncate max-w-full">
+            {status.executorHost}
           </div>
         </div>
 

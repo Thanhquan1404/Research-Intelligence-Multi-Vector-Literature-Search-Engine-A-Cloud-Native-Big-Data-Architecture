@@ -85,7 +85,7 @@ export const AirflowManagementPage: React.FC = () => {
     setIsTriggering(true);
     setNotification({
       type: 'info',
-      message: `Triggering immediate execution of arxiv_raw_ingestion_pipeline (${settings.batchSize} papers)...`,
+      message: `Triggering immediate execution on Local M3 (Node A) -> Node B MinIO (${settings.batchSize} papers)...`,
     });
 
     setTimeout(() => {
@@ -93,15 +93,15 @@ export const AirflowManagementPage: React.FC = () => {
       const newRun: AirflowWorkflowRun = {
         id: `run-manual-${Date.now()}`,
         workflowName: 'arxiv_raw_ingestion_pipeline',
-        description: 'Manual operator trigger via Airflow Management Console',
+        description: 'Manual operator trigger on Node A (Local M3)',
         lastRun: 'Just now',
         status: 'Success',
         duration: '1m 15s',
         parameters: {
           batchSize: settings.batchSize,
           interval: 'manual',
-          targetHost: 'Node B (100.124.35.38)',
-          targetBucket: 'raw-arxiv-pdfs',
+          targetHost: 'Node A (Local M3)',
+          targetBucket: 'raw-arxiv-pdfs (Node B: 100.124.35.38)',
           workerName: 'LocalExecutor-manual',
         },
         tasks: [

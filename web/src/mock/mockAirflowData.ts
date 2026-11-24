@@ -115,8 +115,8 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
     parameters: {
       batchSize: 25,
       interval: '1 hour',
-      targetHost: 'Node B (100.124.35.38)',
-      targetBucket: 'raw-arxiv-pdfs',
+      targetHost: 'Node A (Local M3)',
+      targetBucket: 'raw-arxiv-pdfs (Node B: 100.124.35.38)',
       workerName: 'LocalExecutor-worker-1',
       categoryFilter: 'cs.AI, cs.LG, cs.CL',
     },
@@ -127,7 +127,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Station 1: API Gateway Health',
         status: 'Success',
         duration: '180ms',
-        details: 'Verified export.arxiv.org Atom API response code 200',
+        details: 'Verified export.arxiv.org Atom API response code 200 from Node A',
       },
       {
         id: 'task-1-2',
@@ -135,7 +135,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Station 2: Discovery Feed Query',
         status: 'Success',
         duration: '2.1s',
-        details: 'Parsed 25 latest preprints matching computer science taxonomy',
+        details: 'Parsed 25 latest preprints matching computer science taxonomy on Node A',
       },
       {
         id: 'task-1-3',
@@ -143,7 +143,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Station 2: Polite PDF Ingestion',
         status: 'Success',
         duration: '4m 12s',
-        details: 'Downloaded 25 binaries with 3.0s inter-request rate limiting',
+        details: 'Node A downloaded 25 binaries with 3.0s inter-request rate limiting',
       },
       {
         id: 'task-1-4',
@@ -151,7 +151,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Station 2: MinIO S3 Staging Commit',
         status: 'Success',
         duration: '2m 18s',
-        details: 'Committed 25 PDF objects to bucket raw-arxiv-pdfs with SHA-1 checks',
+        details: 'Streamed 25 PDF objects to bucket raw-arxiv-pdfs on Node B via WireGuard',
       },
     ],
   },
@@ -165,9 +165,9 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
     parameters: {
       batchSize: 25,
       interval: '1 hour',
-      targetHost: 'Node B (100.124.35.38)',
-      targetBucket: 'arxiv-parquet-lake',
-      workerName: 'LocalExecutor-worker-2',
+      targetHost: 'Node A (Local M3)',
+      targetBucket: 'arxiv-parquet-lake (Node B: 100.124.35.38)',
+      workerName: 'LocalExecutor-pyspark-worker',
       categoryFilter: 'cs.AI, cs.LG, cs.CL',
     },
     tasks: [
@@ -177,7 +177,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Station 3: PDF Structuring',
         status: 'Success',
         duration: '3m 40s',
-        details: 'Extracted clean text streams, stripped non-UTF8 characters',
+        details: 'Node A CPU extracted clean text streams, stripped non-UTF8 characters',
       },
       {
         id: 'task-2-2',
@@ -201,7 +201,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Station 4: Audit v5 & Snappy Parquet Commit',
         status: 'Success',
         duration: '2m 07s',
-        details: 'Partitioned Snappy columnar datasets into arxiv-parquet-lake',
+        details: 'Local PySpark partitioned Snappy columnar datasets into arxiv-parquet-lake on Node B',
       },
     ],
   },
@@ -215,8 +215,8 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
     parameters: {
       batchSize: 25,
       interval: '1 hour',
-      targetHost: 'Node C (100.110.42.27:9555)',
-      targetBucket: 'pgvector-store',
+      targetHost: 'Node A (Local M3)',
+      targetBucket: 'pgvector-store (Node B: 100.124.35.38)',
       workerName: 'LocalExecutor-worker-3',
       categoryFilter: 'cs.AI, cs.LG',
     },
@@ -227,7 +227,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Embedding Prep: Sliding Window Chunks',
         status: 'Success',
         duration: '45s',
-        details: 'Chunked 25 papers into 180 token segments with 50-token overlap',
+        details: 'Node A chunked 25 papers into 180 token segments with 50-token overlap',
       },
       {
         id: 'task-3-2',
@@ -235,7 +235,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'Remote GPU Inference (Node C)',
         status: 'Success',
         duration: '2m 50s',
-        details: 'Dispatched gRPC/HTTP batches to Windows GPU daemon (768 dimensions)',
+        details: 'Dispatched gRPC/HTTP batches to Windows GPU daemon (Node C: 100.110.42.27:9555)',
       },
       {
         id: 'task-3-3',
@@ -243,7 +243,7 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
         stationRole: 'PostgreSQL Vector Commit (Node B)',
         status: 'Success',
         duration: '40s',
-        details: 'Upserted 180 vectors to arxiv_paper_embeddings with HNSW index refresh',
+        details: 'Upserted 180 vectors to arxiv_paper_embeddings on Node B PostgreSQL 5432',
       },
     ],
   },
@@ -257,8 +257,8 @@ export const mockRecentWorkflows: AirflowWorkflowRun[] = [
     parameters: {
       batchSize: 0,
       interval: '24 hours',
-      targetHost: 'Node B (100.124.35.38)',
-      targetBucket: 'raw-arxiv-pdfs',
+      targetHost: 'Node A (Local M3)',
+      targetBucket: 'raw-arxiv-pdfs (Node B)',
       workerName: 'LocalExecutor-worker-4',
     },
     tasks: [
@@ -303,7 +303,7 @@ export const defaultAirflowSystemStatus: AirflowSystemStatus = {
   databaseHost: '100.124.35.38',
   databasePort: 5432,
   executorType: 'LocalExecutor',
-  executorHost: 'Node B (100.124.35.38)',
+  executorHost: 'Node A (Local M3)',
   latestHeartbeat: '2m ago',
-  clusterTargetNode: 'Node B',
+  clusterTargetNode: 'Node A (Local M3)',
 };
