@@ -1,32 +1,78 @@
-import React from 'react';
-import { NodeHealthDetail } from '../types/nodeHealth.types';
+import React, { useState, useEffect } from 'react';
 import { useNodeHealth } from '../hooks/useNodeHealth';
 import { NodeTopologyCard } from '../features/node-health/NodeTopologyCard';
 import { MeshLatencyMatrix } from '../features/node-health/MeshLatencyMatrix';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
-import { Activity, ShieldCheck, Zap, RefreshCw, AlertTriangle } from 'lucide-react';
+import { RefreshCw, AlertTriangle, X, AlertCircle } from 'lucide-react';
 
-export interface NodeHealthPageProps {
-  nodes?: NodeHealthDetail[];
-}
-
-export const NodeHealthPage: React.FC<NodeHealthPageProps> = ({ nodes: propNodes }) => {
+export const NodeHealthPage: React.FC = () => {
   const {
-    nodes: liveNodes,
+    nodes,
     meshMatrix,
     connectionStatus,
     lastSyncedAt,
     refresh,
     isInitialLoading,
+    isFetching,
     errorMessage,
   } = useNodeHealth(3000);
 
-  // If parent passed explicit nodes, use them; otherwise use live telemetry hook
-  const nodes = propNodes && propNodes.length > 0 ? propNodes : liveNodes;
+  // Top-right floating error toast state
+  const [showErrorToast, setShowErrorToast] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (errorMessage) {
+      setShowErrorToast(true);
+      const timer = setTimeout(() => {
+        setShowErrorToast(false);
+      }, 8000); // 8-second auto dismiss
+      return () => clearTimeout(timer);
+    } else {
+      setShowErrorToast(false);
+    }
+  }, [errorMessage]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative">
+      {/* Top-Right Error Notification Window */}
+      {showErrorToast && errorMessage && (
+        <div className="fixed top-5 right-5 z-50 max-w-sm sm:max-w-md w-full animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="bg-surface-card/95 backdrop-blur-md border border-accent-red/50 shadow-2xl rounded-xl p-4 flex items-start gap-3 text-xs">
+            <AlertCircle className="w-5 h-5 text-accent-red shrink-0 mt-0.5" />
+            <div className="flex-1 space-y-1">
+              <div className="font-bold text-text-primary text-sm flex items-center justify-between">
+                <span>Node Telemetry Error</span>
+                <span className="text-[10px] text-accent-red font-mono uppercase tracking-wider">Offline</span>
+              </div>
+              <p className="text-text-secondary leading-relaxed font-mono text-[11px] break-words">
+                {errorMessage}
+              </p>
+              <div className="pt-2 flex items-center gap-2">
+                <button
+                  onClick={() => refresh()}
+                  className="px-2.5 py-1 rounded-md bg-accent-red/20 text-accent-red hover:bg-accent-red/30 font-medium transition-colors"
+                >
+                  Retry Fetch
+                </button>
+                <button
+                  onClick={() => setShowErrorToast(false)}
+                  className="px-2 py-1 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowErrorToast(false)}
+              className="text-text-muted hover:text-text-primary p-1 rounded-md transition-colors"
+              title="Close notification"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Page Title & Connection Status */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -73,34 +119,22 @@ export const NodeHealthPage: React.FC<NodeHealthPageProps> = ({ nodes: propNodes
             </span>
           )}
 
+          {/* Interactive Loading / Refresh Button */}
           <button
             onClick={() => refresh()}
-            className="p-1.5 rounded-md hover:bg-surface-elevated/60 text-text-muted hover:text-text-primary transition-colors border border-border-subtle/50"
-            title="Force refresh telemetry"
+            disabled={isFetching}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-mono transition-colors border ${
+              isFetching
+                ? 'bg-surface-elevated/80 text-accent-blue border-accent-blue/40 cursor-wait'
+                : 'bg-surface-card hover:bg-surface-elevated text-text-muted hover:text-text-primary border-border-subtle/50'
+            }`}
+            title="Refresh cluster node telemetry"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-accent-blue' : ''}`} />
+            <span>{isFetching ? 'Fetching...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
-
-      {/* Offline Error Alert (Enforces Zero-Fallback Policy) */}
-      {connectionStatus === 'OFFLINE' && errorMessage && (
-        <div className="p-3.5 rounded-lg bg-accent-red/10 border border-accent-red/30 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-accent-red">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>
-              <strong>Zero-Fallback Gate Active:</strong> Telemetry API unreachable ({errorMessage}).
-              Synthetic mock fallback data is strictly prohibited and disabled.
-            </span>
-          </div>
-          <button
-            onClick={() => refresh()}
-            className="px-2.5 py-1 rounded bg-accent-red/20 text-accent-red font-semibold hover:bg-accent-red/30 transition-colors"
-          >
-            Retry Connection
-          </button>
-        </div>
-      )}
 
       {/* 3 Large Node Cards Grid */}
       {isInitialLoading && nodes.length === 0 ? (
@@ -123,7 +157,7 @@ export const NodeHealthPage: React.FC<NodeHealthPageProps> = ({ nodes: propNodes
           <AlertTriangle className="w-8 h-8 text-accent-amber mx-auto" />
           <div className="font-semibold text-text-primary">No Node Telemetry Available</div>
           <p className="text-xs">
-            The cluster nodes could not be discovered or the API server is offline.
+            The cluster nodes could not be discovered or the API server is currently unreachable.
           </p>
         </div>
       ) : (
@@ -136,47 +170,6 @@ export const NodeHealthPage: React.FC<NodeHealthPageProps> = ({ nodes: propNodes
 
       {/* Mesh Latency Table */}
       <MeshLatencyMatrix matrix={meshMatrix} />
-
-      {/* Network SLA & Overload Policy Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <ShieldCheck className="w-4 h-4 text-accent-green" />
-            <span>Gateway Ingress & Overload Protection Policies</span>
-          </CardTitle>
-          <span className="text-xs text-accent-green font-mono">
-            Active Nginx Policy: 5r/s • burst 10 nodelay
-          </span>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-mono">
-          <div className="p-3.5 rounded-lg bg-surface-elevated/40 border border-border-subtle/60 space-y-1">
-            <span className="text-text-muted flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-accent-blue" />
-              Rate Limit Threshold
-            </span>
-            <span className="text-text-primary font-bold text-sm">5 Requests / Sec</span>
-            <p className="text-[11px] text-text-muted">Overload returns HTTP 503 instantly to protect single-worker search engine.</p>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-surface-elevated/40 border border-border-subtle/60 space-y-1">
-            <span className="text-text-muted flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-accent-teal" />
-              PgBouncer Pool Mode
-            </span>
-            <span className="text-text-primary font-bold text-sm">Transaction Pool (:6432)</span>
-            <p className="text-[11px] text-text-muted">Safeguards PostgreSQL 17 from connection exhaustion during parallel PySpark ingestion.</p>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-surface-elevated/40 border border-border-subtle/60 space-y-1">
-            <span className="text-text-muted flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-accent-purple" />
-              SPECTER2 TCP Auth
-            </span>
-            <span className="text-text-primary font-bold text-sm">SPECTER_API_KEY Gate</span>
-            <p className="text-[11px] text-text-muted">Rejects unauthorized TCP requests from other WireGuard network peers.</p>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 };

@@ -63,7 +63,7 @@ class TailscaleNetworkNodeProberAdapter(NodeHealthNetworkProberPort):
         if protocol in ("HTTP", "S3"):
             url = f"http://{host}:{port}/minio/health/live" if protocol == "S3" else f"http://{host}:{port}/health"
             try:
-                req = urllib.request.Request(url, method="HEAD")
+                req = urllib.request.Request(url, method="GET")
                 with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
                     elapsed_ms = (time.perf_counter() - t0) * 1000
                     return {
@@ -148,9 +148,28 @@ class TailscaleNetworkNodeProberAdapter(NodeHealthNetworkProberPort):
         except Exception:
             pass
 
+        # Dynamically retrieve CPU / Chip brand
+        chip_brand = "Apple Silicon"
+        try:
+            brand_out = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], timeout=1).decode().strip()
+            if brand_out:
+                chip_brand = brand_out
+        except Exception:
+            if platform.machine() == "arm64":
+                chip_brand = "Apple Silicon"
+            else:
+                chip_brand = platform.processor() or "x86_64"
+
+        node_name = f"Node A — macOS {chip_brand} Host"
+        source_label = f"Node A (Mac {chip_brand})"
+        hardware_str = f"{chip_brand} • {cpu_cores}-core CPU • {ram_gb:.1f} GB Unified RAM"
+
         return {
+            "name": node_name,
+            "source_label": source_label,
             "os": os_str,
-            "hardware": f"Apple M3 • {cpu_cores}-core CPU • {ram_gb:.1f} GB Unified RAM",
+            "hardware": hardware_str,
+            "chip_brand": chip_brand,
             "cpu_pct": cpu_pct,
             "memory_mb": used_ram_mb,
         }
@@ -242,6 +261,7 @@ expect {{
             "vram_mb": None,
         }
 
+        daemon_reported_os = False
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             s.settimeout(2.5)
@@ -270,24 +290,26 @@ expect {{
                     res["vram_mb"] = float(m["vram_mb"])
                 if m.get("os"):
                     res["os"] = str(m["os"])
+                    daemon_reported_os = True
                 if m.get("gpu_name"):
                     res["hardware"] = f"{m['gpu_name']} • Dedicated Inference Node"
 
         except Exception as e:
             logger.debug("SPECTER2 daemon on Node C did not return metrics: %s", e)
 
-        # Fallback to Tailscale peer info for real OS and hardware identity if available
-        try:
-            out = subprocess.check_output(["tailscale", "status", "--json"], timeout=2).decode()
-            ts_data = json.loads(out)
-            for _, peer in ts_data.get("Peer", {}).items():
-                if self._windows_host in peer.get("TailscaleIPs", []):
-                    hostname = peer.get("HostName", "ThanhQuan")
-                    os_name = peer.get("OS", "windows")
-                    res["os"] = f"Windows 11 Pro ({hostname})" if os_name == "windows" else os_name
-                    break
-        except Exception:
-            pass
+        # Fallback to Tailscale peer info ONLY if daemon did not return OS or hardware
+        if not daemon_reported_os:
+            try:
+                out = subprocess.check_output(["tailscale", "status", "--json"], timeout=2).decode()
+                ts_data = json.loads(out)
+                for _, peer in ts_data.get("Peer", {}).items():
+                    if self._windows_host in peer.get("TailscaleIPs", []):
+                        hostname = peer.get("HostName", "ThanhQuan")
+                        os_name = peer.get("OS", "windows")
+                        res["os"] = f"Windows 11 Pro ({hostname})" if os_name == "windows" else os_name
+                        break
+            except Exception:
+                pass
 
         return res
 
@@ -368,7 +390,7 @@ expect {{
 
             return {
                 "id": "node-a",
-                "name": "Node A — macOS M3 Host",
+                "name": local_info["name"],
                 "host": "localhost",
                 "role": "Client Gateway & Ingestion Orchestration",
                 "os": local_info["os"],
@@ -520,6 +542,8 @@ expect {{
             if self._cached_matrix is not None and (now - self._cached_matrix_time) < self._cache_ttl:
                 return self._cached_matrix
 
+            local_info = self._get_local_node_details()
+            source_label = local_info["source_label"]
             ping_b = self._get_tailscale_ping(self._vm_host)
             ping_c = self._get_tailscale_ping(self._windows_host)
 
@@ -535,7 +559,7 @@ expect {{
 
             matrix = [
                 {
-                    "source_node": "Node A (Mac M3)",
+                    "source_node": source_label,
                     "destination_target": f"Node B (Ubuntu VM {self._vm_host})",
                     "transport_layer": "TCP / 9000 & 6432",
                     "ping_ms": ping_b.get("ping_ms"),
@@ -544,7 +568,7 @@ expect {{
                     "is_empirically_measured": True,
                 },
                 {
-                    "source_node": "Node A (Mac M3)",
+                    "source_node": source_label,
                     "destination_target": f"Node C (Windows GPU {self._windows_host})",
                     "transport_layer": "TCP / 9555",
                     "ping_ms": ping_c.get("ping_ms"),

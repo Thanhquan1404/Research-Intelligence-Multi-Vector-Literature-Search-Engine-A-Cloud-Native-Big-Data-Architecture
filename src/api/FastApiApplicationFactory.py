@@ -71,7 +71,7 @@ def create_fastapi_app(
     app.include_router(node_health_router, prefix="/api/v1")
     app.include_router(mesh_matrix_router, prefix="/api/v1")
 
-    @app.get("/health", tags=["Observability"])
+    @app.api_route("/health", methods=["GET", "HEAD"], tags=["Observability"])
     def health_check() -> dict[str, str]:
         """Health check endpoint for container probes and uptime monitors."""
         return {"status": "HEALTHY", "service": "arxiv-multi-vector-search-api"}

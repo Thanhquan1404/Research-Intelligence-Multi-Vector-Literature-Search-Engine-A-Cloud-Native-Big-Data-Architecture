@@ -17,6 +17,7 @@ export interface UseNodeHealthReturn {
   lastSyncedAt: string | null;
   refresh: () => Promise<void>;
   isInitialLoading: boolean;
+  isFetching: boolean;
   errorMessage: string | null;
 }
 
@@ -26,11 +27,13 @@ export function useNodeHealth(pollIntervalMs: number = 3000): UseNodeHealthRetur
   const [connectionStatus, setConnectionStatus] = useState<NodeConnectionStatus>('CONNECTING');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
+  const [isFetching, setIsFetching] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isMountedRef = useRef<boolean>(true);
 
   const fetchNodeHealthData = useCallback(async () => {
+    setIsFetching(true);
     try {
       const [healthRes, meshRes] = await Promise.all([
         nodeHealthApiClient.getNodeHealthOverview(),
@@ -64,6 +67,7 @@ export function useNodeHealth(pollIntervalMs: number = 3000): UseNodeHealthRetur
     } finally {
       if (isMountedRef.current) {
         setIsInitialLoading(false);
+        setIsFetching(false);
       }
     }
   }, []);
@@ -92,6 +96,7 @@ export function useNodeHealth(pollIntervalMs: number = 3000): UseNodeHealthRetur
     lastSyncedAt,
     refresh: fetchNodeHealthData,
     isInitialLoading,
+    isFetching,
     errorMessage,
   };
 }
