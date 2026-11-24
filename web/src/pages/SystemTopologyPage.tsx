@@ -100,7 +100,7 @@ export const SystemTopologyPage: React.FC<SystemTopologyPageProps> = ({
 
         {/* Global Manual Refresh Button */}
         <div className="flex items-center gap-3">
-          {/* <button
+          <button
             onClick={() => refresh()}
             disabled={isFetching}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-subtle/80 bg-surface-elevated/40 hover:bg-surface-elevated text-xs font-mono text-text-primary transition-all disabled:opacity-50"
@@ -112,7 +112,7 @@ export const SystemTopologyPage: React.FC<SystemTopologyPageProps> = ({
               }`}
             />
             <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
-          </button> */}
+          </button>
         </div>
       </div>
 

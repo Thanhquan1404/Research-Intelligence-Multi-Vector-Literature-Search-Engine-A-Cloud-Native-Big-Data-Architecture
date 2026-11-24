@@ -9,6 +9,7 @@ import {
   Search,
   Settings,
 } from 'lucide-react';
+import { AirflowPinwheelLogo } from '../../features/airflow/AirflowPinwheelLogo';
 
 export type PageId =
   | 'overview'
@@ -16,6 +17,7 @@ export type PageId =
   | 'nodes'
   | 'topology'
   | 'search'
+  | 'airflow'
   | 'purge'
   | 'settings';
 
@@ -60,6 +62,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Search',
       description: 'Multi-vector AI engine',
       icon: <Search className="w-4 h-4" />,
+    },
+    {
+      id: 'airflow' as PageId,
+      label: 'Airflow Management',
+      description: 'Workflows & DAG schedule',
+      icon: <AirflowPinwheelLogo className="w-4 h-4" />,
     },
     {
       id: 'purge' as PageId,

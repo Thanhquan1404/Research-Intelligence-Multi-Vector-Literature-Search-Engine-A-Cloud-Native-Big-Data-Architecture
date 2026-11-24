@@ -7,10 +7,11 @@ import { NodeHealthPage } from '../pages/NodeHealthPage';
 import { SystemTopologyPage } from '../pages/SystemTopologyPage';
 import { SysusrPurgePage } from '../pages/SysusrPurgePage';
 import { SearchEnginePage } from '../pages/SearchEnginePage';
+import { AirflowManagementPage } from '../pages/AirflowManagementPage';
 import { useTelemetry } from '../hooks/useTelemetry';
 
 export const App: React.FC = () => {
-  const [activePage, setActivePage] = useState<PageId>('search');
+  const [activePage, setActivePage] = useState<PageId>('airflow');
   const { snapshot, purgeMockStorage } = useTelemetry(2500);
 
   const getPageTitle = (page: PageId): string => {
@@ -25,6 +26,8 @@ export const App: React.FC = () => {
         return 'System Topology & Service Connectivity';
       case 'search':
         return 'Multi-Vector Search Engine';
+      case 'airflow':
+        return 'Airflow Workflow Orchestration & DAG Scheduling';
       case 'purge':
         return 'Sysusr Force-Delete Console';
       case 'settings':
@@ -70,6 +73,8 @@ export const App: React.FC = () => {
       )}
 
       {activePage === 'search' && <SearchEnginePage />}
+
+      {activePage === 'airflow' && <AirflowManagementPage />}
 
       {activePage === 'purge' && (
         <SysusrPurgePage onPurgeExecuted={(tier) => purgeMockStorage(tier)} />
