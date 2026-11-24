@@ -8,6 +8,8 @@ import {
   MinioBucketsPayload,
   PostgresTablesPayload,
   VectorIndexesPayload,
+  StorageGrowthHistoryData,
+  StorageGrowthUnit,
 } from '../types/storage.types';
 
 async function fetchFromApi<T>(endpoint: string): Promise<T> {
@@ -62,5 +64,17 @@ export const storageApiClient = {
    */
   async getVectorIndexes(): Promise<VectorIndexesPayload> {
     return fetchFromApi<VectorIndexesPayload>('/api/v1/storage/vector-indexes');
+  },
+
+  /**
+   * Cumulative Storage Growth History (Overview Page Section 2)
+   * Endpoint: GET /api/v1/storage/growth-history?unit={unit}
+   */
+  async getStorageGrowthHistory(
+    unit: StorageGrowthUnit = 'hours'
+  ): Promise<StorageGrowthHistoryData> {
+    return fetchFromApi<StorageGrowthHistoryData>(
+      `/api/v1/storage/growth-history?unit=${encodeURIComponent(unit)}`
+    );
   },
 };

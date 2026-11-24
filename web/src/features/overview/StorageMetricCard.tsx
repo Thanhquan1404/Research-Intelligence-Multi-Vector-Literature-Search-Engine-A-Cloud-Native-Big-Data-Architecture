@@ -9,7 +9,7 @@ export interface StorageMetricCardProps {
   icon?: React.ReactNode;
   consumedText: string;
   quotaText?: string;
-  percentage: number;
+  percentage?: number;
   itemCountText?: string;
   tagText?: string;
 }
@@ -23,7 +23,8 @@ export const StorageMetricCard: React.FC<StorageMetricCardProps> = ({
   itemCountText,
   tagText,
 }) => {
-  const status = getPercentageStatus(percentage);
+  const hasQuota = percentage !== undefined && percentage !== null;
+  const status = hasQuota ? getPercentageStatus(percentage) : 'normal';
 
   return (
     <Card className="flex flex-col justify-between">
@@ -32,8 +33,19 @@ export const StorageMetricCard: React.FC<StorageMetricCardProps> = ({
           {icon}
           <span>{title}</span>
         </CardTitle>
-        <Badge variant={status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'info'} size="sm">
-          {status}
+        <Badge
+          variant={
+            !hasQuota
+              ? 'info'
+              : status === 'critical'
+              ? 'critical'
+              : status === 'warning'
+              ? 'warning'
+              : 'normal'
+          }
+          size="sm"
+        >
+          {hasQuota ? `${Math.round(percentage)}%` : 'ACTIVE'}
         </Badge>
       </CardHeader>
       <CardContent className="flex items-center justify-between gap-4 pt-2">
@@ -61,12 +73,14 @@ export const StorageMetricCard: React.FC<StorageMetricCardProps> = ({
           )}
         </div>
 
-        {/* Circular Gauge */}
-        <RadialCapacityGauge
-          percentage={percentage}
-          size={84}
-          strokeWidth={8}
-        />
+        {/* Circular Gauge when quota exists */}
+        {hasQuota && (
+          <RadialCapacityGauge
+            percentage={percentage}
+            size={84}
+            strokeWidth={8}
+          />
+        )}
       </CardContent>
     </Card>
   );

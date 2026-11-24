@@ -138,3 +138,30 @@ export interface VectorIndexesPayload {
     in_memory?: boolean;
   }>;
 }
+
+export type StorageGrowthUnit = '6h' | 'hours' | 'weeks' | 'months' | 'years';
+
+export interface RawStorageGrowthPoint {
+  timestamp: string;
+  raw_pdf_bytes: number;
+  parquet_lake_bytes: number;
+  pgvector_bytes: number;
+  total_bytes: number;
+}
+
+export interface StorageGrowthHistoryData {
+  unit: StorageGrowthUnit;
+  start_time: string;
+  end_time: string;
+  total_points: number;
+  points: RawStorageGrowthPoint[];
+}
+
+export interface FormattedStorageGrowthPoint {
+  time: string;
+  rawPdfGb: number;
+  totalGb: number;
+  parquetMb?: number;
+  vectorsMb?: number;
+  timestamp: string;
+}

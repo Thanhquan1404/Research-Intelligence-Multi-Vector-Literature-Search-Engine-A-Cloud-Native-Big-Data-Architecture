@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 from typing import Callable
 
 from fastapi import FastAPI
@@ -35,9 +37,52 @@ from src.api.controller.v1.topology.TopologyConnectionsOverviewEndpoint import (
 from src.api.controller.v1.topology.ConnectionInspectorDetailEndpoint import (
     router as connection_inspector_router,
 )
+from src.api.controller.v1.storage.StorageGrowthHistoryEndpoint import (
+    router as storage_growth_router,
+)
 from src.application.Features.search.MultiVectorSearchHandler import (
     MultiVectorSearchHandler,
 )
+
+
+@asynccontextmanager
+async def _app_lifespan(app: FastAPI):
+    """FastAPI application lifespan: initializes periodic CSV storage sampler worker."""
+    from src.domain.services.storage_growth_temporal_sampler_service import (
+        StorageGrowthTemporalSamplerService,
+    )
+    from src.infrastructure.repositories.csv_storage_growth_history_repository import (
+        CsvStorageGrowthHistoryRepository,
+    )
+    from src.infrastructure.adapters.minio_s3_storage_telemetry_adapter import (
+        MinioS3StorageTelemetryAdapter,
+    )
+    from src.infrastructure.adapters.postgresql_storage_telemetry_adapter import (
+        PostgresqlStorageTelemetryAdapter,
+    )
+
+    sampler = StorageGrowthTemporalSamplerService(
+        repository=CsvStorageGrowthHistoryRepository(),
+        minio_port=MinioS3StorageTelemetryAdapter(),
+        postgres_port=PostgresqlStorageTelemetryAdapter(),
+    )
+    # Ensure initial baseline row exists in CSV on boot
+    sampler.ensure_baseline_sample_recorded()
+
+    stop_event = asyncio.Event()
+    bg_task = asyncio.create_task(
+        sampler.run_periodic_sampling_loop(interval_seconds=900.0, stop_event=stop_event)
+    )
+
+    yield
+
+    # Clean shutdown of background sampling loop
+    stop_event.set()
+    bg_task.cancel()
+    try:
+        await bg_task
+    except asyncio.CancelledError:
+        pass
 
 
 def create_fastapi_app(
@@ -57,6 +102,7 @@ def create_fastapi_app(
         ),
         docs_url="/docs",
         redoc_url="/redoc",
+        lifespan=_app_lifespan,
     )
 
     # CORS configuration
@@ -78,8 +124,9 @@ def create_fastapi_app(
     app.include_router(mesh_matrix_router, prefix="/api/v1")
     app.include_router(topology_connections_router, prefix="/api/v1")
     app.include_router(connection_inspector_router, prefix="/api/v1")
+    app.include_router(storage_growth_router, prefix="/api/v1")
 
-    @app.api_route("/health", methods=["GET", "HEAD"], tags=["Observability"])
+    @app.api_route("/health", methods=["GET", "HEAD"], tags=["Observability"], operation_id="system_health_check")
     def health_check() -> dict[str, str]:
         """Health check endpoint for container probes and uptime monitors."""
         return {"status": "HEALTHY", "service": "arxiv-multi-vector-search-api"}
