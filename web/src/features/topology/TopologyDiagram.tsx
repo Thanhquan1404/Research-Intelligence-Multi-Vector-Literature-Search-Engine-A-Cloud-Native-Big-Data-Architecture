@@ -355,7 +355,7 @@ export const TopologyDiagram: React.FC<TopologyDiagramProps> = ({
               />
               <div
                 data-anchor="anchor-app-specter"
-                className="absolute bottom-6 -right-1 w-2 h-4 pointer-events-none"
+                className="absolute bottom-14 -right-1 w-2 h-4 pointer-events-none"
               />
             </div>
           </div>

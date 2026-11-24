@@ -23,7 +23,7 @@ export const LiveConnectionMatrix: React.FC<LiveConnectionMatrixProps> = ({
           <span>Live Connection Matrix</span>
         </CardTitle>
         <span className="text-xs text-text-muted font-mono">
-          7 Active Links • Real-time Heartbeat
+          {connections.filter((c) => c.status === 'CONNECTED').length} of {connections.length} Active Links • Real-time Heartbeat
         </span>
       </CardHeader>
       <CardContent className="p-0 flex-1 overflow-x-auto">
@@ -104,7 +104,7 @@ export const LiveConnectionMatrix: React.FC<LiveConnectionMatrixProps> = ({
                     </div>
                   </td>
                   <td className="py-2.5 px-4 text-right tabular-nums font-bold">
-                    {conn.latencyMs !== undefined ? (
+                    {conn.latencyMs !== undefined && conn.latencyMs !== null ? (
                       <span className="text-accent-green">{conn.latencyMs} ms</span>
                     ) : (
                       <span className="text-accent-red">—</span>
@@ -114,12 +114,16 @@ export const LiveConnectionMatrix: React.FC<LiveConnectionMatrixProps> = ({
                     {conn.lastHeartbeat}
                   </td>
                   <td className="py-2.5 px-4 text-center">
-                    {conn.note ? (
+                    {isDisconnected ? (
                       <Badge variant="critical" size="sm">
-                        {conn.note}
+                        OFFLINE
+                      </Badge>
+                    ) : isDegraded ? (
+                      <Badge variant="warning" size="sm">
+                        DEGRADED
                       </Badge>
                     ) : (
-                      <span className="text-text-muted">-</span>
+                      <span className="text-text-muted font-mono text-[11px]">ACTIVE</span>
                     )}
                   </td>
                 </tr>

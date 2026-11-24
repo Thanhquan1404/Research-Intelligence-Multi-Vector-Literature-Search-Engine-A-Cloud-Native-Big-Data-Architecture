@@ -29,6 +29,12 @@ from src.api.controller.v1.nodes.NodeHealthOverviewEndpoint import (
 from src.api.controller.v1.nodes.MeshLatencyMatrixEndpoint import (
     router as mesh_matrix_router,
 )
+from src.api.controller.v1.topology.TopologyConnectionsOverviewEndpoint import (
+    router as topology_connections_router,
+)
+from src.api.controller.v1.topology.ConnectionInspectorDetailEndpoint import (
+    router as connection_inspector_router,
+)
 from src.application.Features.search.MultiVectorSearchHandler import (
     MultiVectorSearchHandler,
 )
@@ -70,6 +76,8 @@ def create_fastapi_app(
     app.include_router(vector_indexes_router, prefix="/api/v1")
     app.include_router(node_health_router, prefix="/api/v1")
     app.include_router(mesh_matrix_router, prefix="/api/v1")
+    app.include_router(topology_connections_router, prefix="/api/v1")
+    app.include_router(connection_inspector_router, prefix="/api/v1")
 
     @app.api_route("/health", methods=["GET", "HEAD"], tags=["Observability"])
     def health_check() -> dict[str, str]:

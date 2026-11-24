@@ -14,7 +14,7 @@ export const NodeTopologyCard: React.FC<NodeTopologyCardProps> = ({ node }) => {
   const isDegraded = node.status === 'DEGRADED';
 
   return (
-    <Card className="flex flex-col justify-between">
+    <Card className="flex flex-col justify-start">
       <CardHeader>
         <CardTitle>
           <Server className="w-4 h-4 text-accent-blue" />

@@ -120,7 +120,7 @@ export const NodeHealthPage: React.FC = () => {
           )}
 
           {/* Interactive Loading / Refresh Button */}
-          <button
+          {/* <button
             onClick={() => refresh()}
             disabled={isFetching}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-mono transition-colors border ${
@@ -132,7 +132,7 @@ export const NodeHealthPage: React.FC = () => {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-accent-blue' : ''}`} />
             <span>{isFetching ? 'Fetching...' : 'Refresh'}</span>
-          </button>
+          </button> */}
         </div>
       </div>
 

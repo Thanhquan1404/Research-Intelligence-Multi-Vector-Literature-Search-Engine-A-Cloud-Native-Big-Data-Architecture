@@ -12,14 +12,11 @@ export interface CalculatedConnectionPath {
   midX: number;
   midY: number;
   pathData: string;
-  label: string;
   status: 'CONNECTED' | 'DEGRADED' | 'DISCONNECTED';
   protocol: string;
   latencyMs?: number;
-  isSimulated?: boolean;
   lineStyle: 'dashed' | 'solid';
   isInterMachine: boolean;
-  showDiagramLabel: boolean;
 }
 
 export function useDynamicConnections(
@@ -145,7 +142,6 @@ export function useDynamicConnections(
 
       const isInter = conn.isInterMachine ?? true;
       const lineStyle = conn.lineStyle ?? (isInter ? 'dashed' : 'solid');
-      const showDiagramLabel = conn.showDiagramLabel !== false;
 
       calculated.push({
         id: conn.id,
@@ -158,14 +154,11 @@ export function useDynamicConnections(
         midX,
         midY,
         pathData,
-        label: conn.label,
         status: conn.status,
         protocol: conn.protocol,
         latencyMs: conn.latencyMs,
-        isSimulated: conn.isSimulated,
         lineStyle,
         isInterMachine: isInter,
-        showDiagramLabel,
       });
     }
 
