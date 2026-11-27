@@ -39,9 +39,7 @@ class WorkerStatusHandler:
 
         if not runtime.worker_online:
             can_trigger = False
-            block_reasons.append(
-                "Standalone worker process is offline (start via `python scripts/run_worker.py`)."
-            )
+            block_reasons.append("Standalone worker process is offline.")
         elif runtime.lifecycle_status == "RUNNING":
             can_trigger = False
             block_reasons.append(

@@ -1,17 +1,20 @@
 import React from 'react';
-import { Wifi, ShieldCheck, Clock } from 'lucide-react';
+import { ShieldCheck, Clock } from 'lucide-react';
 import { Badge } from '../ui/Badge';
+import { ConnectionStatusBadge } from '../ui/ConnectionStatusBadge';
 
 export interface TopHeaderProps {
   pageTitle: string;
   isMockMode?: boolean;
+  isApiConnected?: boolean;
   isSysusrAuthenticated?: boolean;
-  lastUpdated?: string;
+  lastUpdated?: string | null;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
   pageTitle,
-  isMockMode = true,
+  isMockMode = false,
+  isApiConnected = true,
   isSysusrAuthenticated = false,
   lastUpdated,
 }) => {
@@ -26,22 +29,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
       {/* Status Indicators & Metadata */}
       <div className="flex items-center gap-3">
-        {/* Mock Data Indicator */}
-        {isMockMode && (
-          <Badge variant="purple" size="sm">
-            Mock Simulation Mode
-          </Badge>
-        )}
-
-        {/* Live Stream Pulse */}
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface border border-border-subtle text-xs text-text-secondary font-mono">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-green opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-green"></span>
-          </span>
-          <Wifi className="w-3.5 h-3.5 text-accent-green" />
-          <span className="hidden sm:inline">Telemetry Active (2s)</span>
-        </div>
 
         {/* Sysusr Status Pill */}
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border-subtle text-xs font-mono">

@@ -87,6 +87,9 @@ export function useSystemTopology(
         err instanceof Error
           ? err.message
           : 'Unable to connect to topology telemetry service.';
+      setConnections([]);
+      setSummary(null);
+      setInspectorDetail(null);
       setErrorMessage(msg);
     } finally {
       if (isMountedRef.current) {

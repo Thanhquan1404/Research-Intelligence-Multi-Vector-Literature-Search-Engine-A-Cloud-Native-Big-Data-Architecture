@@ -55,16 +55,17 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
   const [paperLimit, setPaperLimit] = useState<number>(25);
   const [categoriesText, setCategoriesText] = useState<string>('cs.AI, cs.LG, cs.CL');
   const [runVectorization, setRunVectorization] = useState<boolean>(true);
+  const [isDirty, setIsDirty] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!settings) return;
+    if (!settings || isDirty) return;
     setIntervalSeconds(settings.loopIntervalSeconds);
     setPaperLimit(settings.paperLimit);
     setCategoriesText(settings.categories.join(', '));
     setRunVectorization(settings.runVectorization);
-  }, [settings]);
+  }, [settings, isDirty]);
 
   const canTrigger = Boolean(status?.canTrigger) && !isOffline && !isTriggering;
   const workerOnline = Boolean(status?.runtime.workerOnline) && !isOffline;
@@ -83,11 +84,18 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
         categories: parsedCats.length > 0 ? parsedCats : ['cs.AI'],
         runVectorization,
       });
+      setIsDirty(false);
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 2500);
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleReset = async () => {
+    setIsDirty(false);
+    setIsSaved(false);
+    await onResetSettings();
   };
 
   const nextRunDisplay = status?.runtime.nextScheduledRunAtUtc
@@ -109,15 +117,15 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
               <Settings className="w-4 h-4 text-accent-blue" />
               <span>Worker Configuration</span>
             </CardTitle>
-            {/* {settings && (
+            {settings && (
               <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-surface-elevated border border-border-subtle text-text-muted">
-                Source: {settings.configSource}
+                {settings.configSource === 'env' ? 'Default' : 'Custom'}
               </span>
-            )} */}
+            )}
           </div>
-          {/* <div className="text-xs text-text-muted">
-            Persisted in data/worker/worker_settings.json (seeded from .env)
-          </div> */}
+          <div className="text-xs text-text-muted">
+            Configure cycle interval, fetch limits, and embedding options
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-3 pt-1">
@@ -135,6 +143,7 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
               disabled={isOffline || !settings}
               onChange={(e) => {
                 setIntervalSeconds(Number(e.target.value));
+                setIsDirty(true);
                 setIsSaved(false);
               }}
               className="bg-surface-elevated border border-border-subtle text-text-primary text-xs font-mono rounded-md px-2.5 py-1.5 focus:outline-none focus:border-accent-blue disabled:opacity-40"
@@ -165,6 +174,7 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
                 disabled={isOffline || !settings || paperLimit <= 1}
                 onClick={() => {
                   setPaperLimit((p) => Math.max(1, p - 5));
+                  setIsDirty(true);
                   setIsSaved(false);
                 }}
                 className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-surface disabled:opacity-30"
@@ -179,6 +189,7 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
                 disabled={isOffline || !settings || paperLimit >= 200}
                 onClick={() => {
                   setPaperLimit((p) => Math.min(200, p + 5));
+                  setIsDirty(true);
                   setIsSaved(false);
                 }}
                 className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-surface disabled:opacity-30"
@@ -197,6 +208,7 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
               disabled={isOffline || !settings}
               onChange={(e) => {
                 setCategoriesText(e.target.value);
+                setIsDirty(true);
                 setIsSaved(false);
               }}
               placeholder="cs.AI, cs.LG, cs.CL"
@@ -213,6 +225,7 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
                 disabled={isOffline || !settings}
                 onChange={(e) => {
                   setRunVectorization(e.target.checked);
+                  setIsDirty(true);
                   setIsSaved(false);
                 }}
                 className="rounded border-border-subtle accent-accent-blue"
@@ -246,12 +259,12 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
           <button
             type="button"
             disabled={isOffline || !settings}
-            onClick={onResetSettings}
+            onClick={handleReset}
             className="py-2 px-3 rounded-lg bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-text-secondary hover:text-text-primary text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Reset worker_settings.json back to initial .env values"
+            title="Restore initial default configuration"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset .env</span>
+            <span>Reset Defaults</span>
           </button>
         </div>
 

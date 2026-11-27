@@ -1,27 +1,28 @@
-import { useState, useEffect, useCallback } from 'react';
+/**
+ * Custom React hook for live Storage Details telemetry.
+ * Enforces Zero-Fallback Policy: never initializes or falls back to mock data.
+ */
+
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { StorageCapacityData } from '../types/storage.types';
-import { initialMockStorageData } from '../mock/mockStorageData';
 import { storageApiClient } from '../api/storageApiClient';
 
-export type StorageConnectionStatus =
-  | 'CONNECTING'
-  | 'CONNECTED'
-  | 'DEGRADED'
-  | 'FALLBACK';
-
 export interface UseStorageDetailsReturn {
-  storage: StorageCapacityData;
-  connectionStatus: StorageConnectionStatus;
+  storage: StorageCapacityData | null;
+  isApiConnected: boolean;
   lastSyncedAt: string | null;
-  refresh: () => Promise<void>;
   isInitialLoading: boolean;
+  errorMessage: string | null;
 }
 
 export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDetailsReturn {
-  const [storage, setStorage] = useState<StorageCapacityData>(initialMockStorageData);
-  const [connectionStatus, setConnectionStatus] = useState<StorageConnectionStatus>('CONNECTING');
+  const [storage, setStorage] = useState<StorageCapacityData | null>(null);
+  const [isApiConnected, setIsApiConnected] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isMountedRef = useRef<boolean>(true);
 
   const fetchStorageData = useCallback(async () => {
     const [domainRes, minioRes, pgRes, indexRes] = await Promise.allSettled([
@@ -31,29 +32,62 @@ export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDeta
       storageApiClient.getVectorIndexes(),
     ]);
 
-    let successCount = 0;
+    if (!isMountedRef.current) return;
+
+    const allFailed =
+      domainRes.status === 'rejected' &&
+      minioRes.status === 'rejected' &&
+      pgRes.status === 'rejected' &&
+      indexRes.status === 'rejected';
+
+    if (allFailed) {
+      setIsApiConnected(false);
+      setStorage(null);
+      setErrorMessage('Storage telemetry endpoints are unreachable.');
+      setIsInitialLoading(false);
+      return;
+    }
 
     setStorage((prev) => {
-      const next: StorageCapacityData = { ...prev };
+      const base: StorageCapacityData = prev ?? {
+        rawPdfBucket: { bytes: 0, objectCount: 0, lastIngestedAt: undefined },
+        parquetLakeBucket: { bytes: 0, objectCount: 0, tableCount: 0, lastIngestedAt: undefined },
+        pgvectorStore: {
+          embeddingsRows: 0,
+          embeddingsBytes: 0,
+          chunksRows: 0,
+          chunksBytes: 0,
+          indexesBytes: 0,
+          totalBytes: 0,
+        },
+        vmHeadroom: {
+          vmName: 'Node B',
+          host: '',
+          totalGb: 0,
+          usedGb: 0,
+          availableGb: 0,
+          usedPct: 0,
+        },
+        bucketsBreakdown: [],
+        postgresTables: [],
+        indexes: [],
+      };
 
-      // 1. Process Section 1: Storage Domain Utilization
+      const next: StorageCapacityData = { ...base };
+
       if (domainRes.status === 'fulfilled') {
         const d = domainRes.value;
-        successCount++;
-
         next.rawPdfBucket = {
           bytes: d.raw_pdf_bucket.bytes,
           objectCount: d.raw_pdf_bucket.object_count,
           lastIngestedAt: d.raw_pdf_bucket.last_ingested_at,
         };
-
         next.parquetLakeBucket = {
           bytes: d.parquet_lake_bucket.bytes,
           objectCount: d.parquet_lake_bucket.object_count,
           tableCount: d.parquet_lake_bucket.object_count,
           lastIngestedAt: d.parquet_lake_bucket.last_ingested_at,
         };
-
         next.pgvectorStore = {
           embeddingsRows: d.pgvector_store.embeddings_rows,
           embeddingsBytes: d.pgvector_store.embeddings_bytes,
@@ -62,7 +96,6 @@ export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDeta
           indexesBytes: d.pgvector_store.indexes_bytes,
           totalBytes: d.pgvector_store.total_bytes,
         };
-
         if (d.vm_host_disk) {
           next.vmHeadroom = {
             vmName: d.vm_host_disk.vm_name,
@@ -75,11 +108,8 @@ export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDeta
         }
       }
 
-      // 2. Process Section 2: MinIO Buckets
       if (minioRes.status === 'fulfilled') {
         const m = minioRes.value;
-        successCount++;
-
         next.bucketsBreakdown = m.buckets.map((b) => ({
           name: b.name,
           bytes: b.bytes,
@@ -90,11 +120,8 @@ export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDeta
         }));
       }
 
-      // 3. Process Section 3: PostgreSQL Tables
       if (pgRes.status === 'fulfilled') {
         const p = pgRes.value;
-        successCount++;
-
         next.postgresTables = p.tables.map((t) => ({
           tableName: t.table_name,
           rowCount: t.row_count,
@@ -105,11 +132,8 @@ export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDeta
         }));
       }
 
-      // 4. Process Section 4: Vector & FTS Indexes
       if (indexRes.status === 'fulfilled') {
         const idx = indexRes.value;
-        successCount++;
-
         next.indexes = idx.indexes.map((i) => ({
           indexName: i.index_name,
           tableName: i.table_name,
@@ -122,29 +146,27 @@ export function useStorageDetails(pollIntervalMs: number = 3000): UseStorageDeta
       return next;
     });
 
-    if (successCount === 4) {
-      setConnectionStatus('CONNECTED');
-    } else if (successCount > 0) {
-      setConnectionStatus('DEGRADED');
-    } else {
-      setConnectionStatus('FALLBACK');
-    }
-
-    setLastSyncedAt(new Date().toLocaleTimeString());
+    setIsApiConnected(true);
+    setErrorMessage(null);
+    setLastSyncedAt(new Date().toLocaleTimeString('en-US', { hour12: false }));
     setIsInitialLoading(false);
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchStorageData();
     const interval = setInterval(fetchStorageData, pollIntervalMs);
-    return () => clearInterval(interval);
+    return () => {
+      isMountedRef.current = false;
+      clearInterval(interval);
+    };
   }, [fetchStorageData, pollIntervalMs]);
 
   return {
     storage,
-    connectionStatus,
+    isApiConnected,
     lastSyncedAt,
-    refresh: fetchStorageData,
     isInitialLoading,
+    errorMessage,
   };
 }

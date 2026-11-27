@@ -152,7 +152,7 @@ class JsonIngestionWorkerStateRepository(IngestionWorkerStateRepositoryPort):
                     next_scheduled_run_at_utc=None,
                     total_cycles_completed=state.total_cycles_completed,
                     consecutive_failures=state.consecutive_failures,
-                    blocked_reason="Worker process is not running (run `python scripts/run_worker.py`).",
+                    blocked_reason="Standalone worker process is offline.",
                 )
             return state
 

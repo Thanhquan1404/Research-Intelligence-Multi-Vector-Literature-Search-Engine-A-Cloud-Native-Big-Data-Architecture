@@ -3,7 +3,8 @@ import { useSystemTopology } from '../hooks/useSystemTopology';
 import { TopologyDiagram } from '../features/topology/TopologyDiagram';
 import { LiveConnectionMatrix } from '../features/topology/LiveConnectionMatrix';
 import { ConnectionInspector } from '../features/topology/ConnectionInspector';
-import { RefreshCw, AlertCircle, X } from 'lucide-react';
+import { ConnectionStatusBadge } from '../components/ui/ConnectionStatusBadge';
+import { AlertCircle, X } from 'lucide-react';
 
 export interface SystemTopologyPageProps {
   onNavigateToStorage?: () => void;
@@ -20,12 +21,12 @@ export const SystemTopologyPage: React.FC<SystemTopologyPageProps> = ({
     selectedConnectionId,
     setSelectedConnectionId,
     isInitialLoading,
-    isFetching,
     isDetailLoading,
     errorMessage,
     lastSyncedAt,
-    refresh,
   } = useSystemTopology();
+
+  const isApiConnected = !errorMessage && connections.length > 0;
 
   // Top-right floating error toast state
   const [showErrorToast, setShowErrorToast] = useState<boolean>(false);
@@ -64,12 +65,6 @@ export const SystemTopologyPage: React.FC<SystemTopologyPageProps> = ({
               </p>
               <div className="pt-2 flex items-center gap-2">
                 <button
-                  onClick={() => refresh()}
-                  className="px-2.5 py-1 rounded-md bg-accent-red/20 text-accent-red hover:bg-accent-red/30 font-medium transition-colors"
-                >
-                  Retry Fetch
-                </button>
-                <button
                   onClick={() => setShowErrorToast(false)}
                   className="px-2 py-1 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors"
                 >
@@ -98,21 +93,14 @@ export const SystemTopologyPage: React.FC<SystemTopologyPageProps> = ({
           </p>
         </div>
 
-        {/* Global Manual Refresh Button */}
+        {/* Standardized 2-State Connection Status */}
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => refresh()}
-            disabled={isFetching}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-subtle/80 bg-surface-elevated/40 hover:bg-surface-elevated text-xs font-mono text-text-primary transition-all disabled:opacity-50"
-            title="Trigger instant telemetry refresh"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-accent-blue ${
-                isFetching ? 'animate-spin' : ''
-              }`}
-            />
-            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
+          <ConnectionStatusBadge isConnected={isApiConnected} />
+          {lastSyncedAt && (
+            <span className="text-[11px] text-text-muted font-mono hidden md:inline">
+              Synced: {lastSyncedAt}
+            </span>
+          )}
         </div>
       </div>
 

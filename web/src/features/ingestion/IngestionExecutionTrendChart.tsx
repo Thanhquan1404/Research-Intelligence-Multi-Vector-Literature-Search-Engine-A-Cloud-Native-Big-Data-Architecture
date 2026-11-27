@@ -53,7 +53,7 @@ export const IngestionExecutionTrendChart: React.FC<IngestionExecutionTrendChart
         ) : data.length === 0 ? (
           <EmptyState
             title="No Executed Cycles Yet"
-            description="Run your first ingestion cycle via scripts/run_worker.py or Trigger Run Now to populate live trend metrics."
+            description="Trigger an ingestion cycle to populate live execution trend metrics."
           />
         ) : (
           <ResponsiveContainer width="100%" height={220}>

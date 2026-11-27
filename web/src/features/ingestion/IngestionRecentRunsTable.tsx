@@ -38,7 +38,7 @@ export const IngestionRecentRunsTable: React.FC<IngestionRecentRunsTableProps> =
           <span>Recent Ingestion Cycles</span>
         </CardTitle>
         <div className="text-xs text-text-muted">
-          Persisted cycle execution history from data/worker/worker_run_history.json (click row to inspect stations)
+          Recorded cycle execution history (click row to inspect stations)
         </div>
       </CardHeader>
 
@@ -47,14 +47,14 @@ export const IngestionRecentRunsTable: React.FC<IngestionRecentRunsTableProps> =
           <div className="p-8">
             <EmptyState
               title="Run History Unavailable"
-              description="FastAPI worker endpoint is offline. No synthetic runs are displayed."
+              description="Backend telemetry service is offline."
             />
           </div>
         ) : runs.length === 0 ? (
           <div className="p-8">
             <EmptyState
               title="No Ingestion Cycles Recorded"
-              description="Start scripts/run_worker.py and execute a cycle to view live station breakdowns."
+              description="Start the ingestion worker and execute a cycle to view station breakdowns."
             />
           </div>
         ) : (

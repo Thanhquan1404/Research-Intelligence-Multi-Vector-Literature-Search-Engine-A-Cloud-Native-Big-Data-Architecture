@@ -159,21 +159,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
-              Node A (Mac)
+              Node A (macOS M3)
             </span>
             <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
-              Node B (VM)
+              Node B (Ubuntu VM)
             </span>
             <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
-              Node C (Win)
+              Node C (Windows GPU)
             </span>
             <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
           </div>

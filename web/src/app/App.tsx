@@ -10,20 +10,20 @@ import { SearchEnginePage } from '../pages/SearchEnginePage';
 // [ARCHIVED: Apache Airflow Deactivated — Replaced by DataIngestionManagementPage]
 // import { AirflowManagementPage } from '../pages/AirflowManagementPage';
 import { DataIngestionManagementPage } from '../pages/DataIngestionManagementPage';
-import { useTelemetry } from '../hooks/useTelemetry';
+import { useOverviewData } from '../hooks/useOverviewData';
 
 export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<PageId>('ingestion');
-  const { snapshot, purgeMockStorage } = useTelemetry(2500);
+  const { domainData, errorMessage: overviewError, lastSyncedAt } = useOverviewData();
 
   const getPageTitle = (page: PageId): string => {
     switch (page) {
       case 'overview':
         return 'System Overview & Capacity';
       case 'storage':
-        return 'Storage Analytics & Buckets';
+        return 'Storage Analytics & Resource Allocation';
       case 'nodes':
-        return 'Distributed Node Health';
+        return 'Distributed Node Health & Mesh Connectivity';
       case 'topology':
         return 'System Topology & Service Connectivity';
       case 'search':
@@ -31,7 +31,7 @@ export const App: React.FC = () => {
       // case 'airflow':
       //   return 'Airflow Workflow Orchestration & DAG Scheduling';
       case 'ingestion':
-        return 'Data Ingestion Management & Worker Control';
+        return 'Data Ingestion Management';
       case 'purge':
         return 'Sysusr Force-Delete Console';
       case 'settings':
@@ -41,10 +41,9 @@ export const App: React.FC = () => {
     }
   };
 
-  const maxUsagePct = Math.max(
-    snapshot.storage.rawPdfBucket.usagePct ?? 0,
-    snapshot.storage.vmHeadroom.usedPct
-  );
+  const maxUsagePct = domainData?.vm_host_disk?.used_pct ?? 0;
+  const isExemptMockPage = activePage === 'search' || activePage === 'purge';
+  const isApiConnected = !overviewError && domainData !== null;
 
   return (
     <DashboardLayout
@@ -52,11 +51,12 @@ export const App: React.FC = () => {
       onPageSelect={setActivePage}
       pageTitle={getPageTitle(activePage)}
       maxUsagePct={maxUsagePct}
-      lastUpdated={snapshot.timestamp}
+      isMockMode={isExemptMockPage}
+      isApiConnected={isApiConnected}
+      lastUpdated={lastSyncedAt}
     >
       {activePage === 'overview' && (
         <OverviewPage
-          snapshot={snapshot}
           onNavigateToPurge={() => setActivePage('purge')}
         />
       )}
@@ -72,7 +72,7 @@ export const App: React.FC = () => {
       {activePage === 'topology' && (
         <SystemTopologyPage
           onNavigateToStorage={() => setActivePage('storage')}
-          lastUpdated={snapshot.timestamp}
+          lastUpdated={lastSyncedAt ?? undefined}
         />
       )}
 
@@ -82,9 +82,7 @@ export const App: React.FC = () => {
       {/* {activePage === 'airflow' && <AirflowManagementPage />} */}
       {activePage === 'ingestion' && <DataIngestionManagementPage />}
 
-      {activePage === 'purge' && (
-        <SysusrPurgePage onPurgeExecuted={(tier) => purgeMockStorage(tier)} />
-      )}
+      {activePage === 'purge' && <SysusrPurgePage onPurgeExecuted={() => {}} />}
 
       {activePage === 'settings' && (
         <div className="p-8 max-w-2xl mx-auto text-center space-y-3">

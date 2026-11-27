@@ -120,7 +120,7 @@ export const TOPOLOGY_CONNECTIONS_METADATA: ConnectionStaticMetadata[] = [
     sourceAnchor: 'anchor-pgbouncer-out',
     destinationAnchor: 'anchor-postgres-in',
     sourceName: 'PgBouncer',
-    destinationName: 'PostgreSQL 17',
+    destinationName: 'PostgreSQL pgvector',
     sourceHost: '100.124.35.38:6432',
     destinationHost: '100.124.35.38:5432',
     protocol: 'TCP',

@@ -61,7 +61,7 @@ export const NodeTopologyCard: React.FC<NodeTopologyCardProps> = ({ node }) => {
               node.pingMs !== null ? 'text-accent-teal' : 'text-accent-red'
             }`}
           >
-            {node.pingMs !== null ? formatLatency(node.pingMs) : 'Offline / Unreachable'}
+            {node.pingMs !== null ? formatLatency(node.pingMs) : 'Offline'}
           </span>
         </div>
 

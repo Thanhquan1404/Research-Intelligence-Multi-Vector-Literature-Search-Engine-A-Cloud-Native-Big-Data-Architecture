@@ -68,6 +68,8 @@ export function useOverviewData(): UseOverviewDataReturn {
     } catch (err: unknown) {
       if (!isMountedRef.current) return;
       const msg = err instanceof Error ? err.message : 'Failed to query overview telemetry.';
+      setDomainData(null);
+      setGrowthPoints([]);
       setErrorMessage(msg);
     } finally {
       if (isMountedRef.current) {

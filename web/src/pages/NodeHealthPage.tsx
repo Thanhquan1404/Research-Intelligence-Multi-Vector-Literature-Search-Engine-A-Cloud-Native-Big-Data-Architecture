@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNodeHealth } from '../hooks/useNodeHealth';
 import { NodeTopologyCard } from '../features/node-health/NodeTopologyCard';
 import { MeshLatencyMatrix } from '../features/node-health/MeshLatencyMatrix';
-import { Badge } from '../components/ui/Badge';
-import { RefreshCw, AlertTriangle, X, AlertCircle } from 'lucide-react';
+import { ConnectionStatusBadge } from '../components/ui/ConnectionStatusBadge';
+import { AlertTriangle, X, AlertCircle } from 'lucide-react';
 
 export const NodeHealthPage: React.FC = () => {
   const {
@@ -11,11 +11,11 @@ export const NodeHealthPage: React.FC = () => {
     meshMatrix,
     connectionStatus,
     lastSyncedAt,
-    refresh,
     isInitialLoading,
-    isFetching,
     errorMessage,
   } = useNodeHealth(3000);
+
+  const isApiConnected = connectionStatus !== 'OFFLINE' && !errorMessage;
 
   // Top-right floating error toast state
   const [showErrorToast, setShowErrorToast] = useState<boolean>(false);
@@ -49,12 +49,6 @@ export const NodeHealthPage: React.FC = () => {
               </p>
               <div className="pt-2 flex items-center gap-2">
                 <button
-                  onClick={() => refresh()}
-                  className="px-2.5 py-1 rounded-md bg-accent-red/20 text-accent-red hover:bg-accent-red/30 font-medium transition-colors"
-                >
-                  Retry Fetch
-                </button>
-                <button
                   onClick={() => setShowErrorToast(false)}
                   className="px-2 py-1 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors"
                 >
@@ -85,54 +79,13 @@ export const NodeHealthPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <Badge
-            variant={
-              connectionStatus === 'CONNECTED'
-                ? 'normal'
-                : connectionStatus === 'DEGRADED'
-                ? 'warning'
-                : 'critical'
-            }
-            size="sm"
-          >
-            <span className="flex items-center gap-1.5 font-mono">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  connectionStatus === 'CONNECTED'
-                    ? 'bg-accent-green animate-pulse'
-                    : connectionStatus === 'DEGRADED'
-                    ? 'bg-accent-amber'
-                    : 'bg-accent-red'
-                }`}
-              />
-              {connectionStatus === 'CONNECTED'
-                ? 'API Connected'
-                : connectionStatus === 'DEGRADED'
-                ? 'Degraded Nodes'
-                : 'Offline / Zero Fallback'}
-            </span>
-          </Badge>
+          <ConnectionStatusBadge isConnected={isApiConnected} />
 
           {lastSyncedAt && (
             <span className="text-[11px] text-text-muted font-mono hidden md:inline">
               Synced: {lastSyncedAt}
             </span>
           )}
-
-          {/* Interactive Loading / Refresh Button */}
-          <button
-            onClick={() => refresh()}
-            disabled={isFetching}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-mono transition-colors border ${
-              isFetching
-                ? 'bg-surface-elevated/80 text-accent-blue border-accent-blue/40 cursor-wait'
-                : 'bg-surface-card hover:bg-surface-elevated text-text-muted hover:text-text-primary border-border-subtle/50'
-            }`}
-            title="Refresh cluster node telemetry"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-accent-blue' : ''}`} />
-            <span>{isFetching ? 'Fetching...' : 'Refresh'}</span>
-          </button>
         </div>
       </div>
 

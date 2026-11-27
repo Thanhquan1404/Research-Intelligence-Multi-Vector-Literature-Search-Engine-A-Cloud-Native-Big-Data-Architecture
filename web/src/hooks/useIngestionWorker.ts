@@ -54,6 +54,7 @@ export function useIngestionWorker(
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isMountedRef = useRef<boolean>(true);
+  const settingsLoadedRef = useRef<boolean>(false);
 
   const fetchAll = useCallback(async () => {
     setIsFetching(true);
@@ -62,7 +63,9 @@ export function useIngestionWorker(
         ingestionWorkerApiClient.getStatus(),
         ingestionWorkerApiClient.getOverview(timeWindow),
         ingestionWorkerApiClient.getRecentRuns(15),
-        ingestionWorkerApiClient.getSettings(),
+        settingsLoadedRef.current
+          ? Promise.resolve(null)
+          : ingestionWorkerApiClient.getSettings(),
       ]);
 
       if (!isMountedRef.current) return;
@@ -70,7 +73,10 @@ export function useIngestionWorker(
       setStatus(liveStatus);
       setOverview(liveOverview);
       setRuns(liveRuns);
-      setSettings(liveSettings);
+      if (liveSettings !== null) {
+        setSettings(liveSettings);
+        settingsLoadedRef.current = true;
+      }
 
       if (!liveStatus.runtime.workerOnline || !liveStatus.readiness.isReady) {
         setConnectionStatus('DEGRADED');
@@ -89,6 +95,7 @@ export function useIngestionWorker(
           : 'Failed to reach Data Ingestion Worker API (/api/v1/worker/*)';
 
       // Zero-Fallback Policy: never inject mock data on offline failure
+      settingsLoadedRef.current = false;
       setConnectionStatus('OFFLINE');
       setStatus(null);
       setOverview(null);

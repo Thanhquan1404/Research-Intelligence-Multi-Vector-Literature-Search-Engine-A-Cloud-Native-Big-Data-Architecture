@@ -12,7 +12,7 @@ const STAGE_LABELS: Record<string, string> = {
   arxiv_api: 'arXiv Atom API',
   kafka: 'Kafka Broker',
   minio: 'MinIO S3 Lake',
-  pgvector: 'PgBouncer / pgvector',
+  pgvector: 'PostgreSQL pgvector',
   specter2: 'SPECTER2 GPU Daemon',
 };
 
@@ -65,7 +65,7 @@ export const IngestionPipelineReadinessCard: React.FC<IngestionPipelineReadiness
               <div className="text-[10px] font-mono text-text-muted">
                 {workerOnline
                   ? `PID ${status?.runtime.pid} • ${status?.runtime.lifecycleStatus}`
-                  : 'Run `python scripts/run_worker.py`'}
+                  : 'Worker process not active'}
               </div>
             </div>
           </div>

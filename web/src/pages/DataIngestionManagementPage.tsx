@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  RefreshCw,
   Calendar,
   CheckCircle2,
   AlertCircle,
@@ -13,6 +12,7 @@ import {
   WorkerSettingsUpdatePayload,
   WorkerTimeWindow,
 } from '../types/ingestionWorker.types';
+import { ConnectionStatusBadge } from '../components/ui/ConnectionStatusBadge';
 import { IngestionHeroKpiStrip } from '../features/ingestion/IngestionHeroKpiStrip';
 import { IngestionExecutionTrendChart } from '../features/ingestion/IngestionExecutionTrendChart';
 import { IngestionExecutionSettingsCard } from '../features/ingestion/IngestionExecutionSettingsCard';
@@ -34,9 +34,7 @@ export const DataIngestionManagementPage: React.FC = () => {
     settings,
     connectionStatus,
     lastSyncedAt,
-    isFetching,
     errorMessage,
-    refresh,
     applySettings,
     resetSettingsToEnv,
     triggerRunNow,
@@ -58,7 +56,7 @@ export const DataIngestionManagementPage: React.FC = () => {
       const updated = await applySettings(payload);
       showToast(
         'success',
-        `Saved to data/worker/worker_settings.json: loop=${updated.loopIntervalSeconds}s, papers=${updated.paperLimit}, categories=[${updated.categories.join(', ')}].`
+        `Configuration updated: loop=${updated.loopIntervalSeconds}s, papers=${updated.paperLimit}, categories=[${updated.categories.join(', ')}].`
       );
     } catch (err) {
       showToast(
@@ -73,7 +71,7 @@ export const DataIngestionManagementPage: React.FC = () => {
       const reset = await resetSettingsToEnv();
       showToast(
         'info',
-        `Reset settings to initial .env defaults: loop=${reset.loopIntervalSeconds}s, papers=${reset.paperLimit}.`
+        `Configuration restored to default values: loop=${reset.loopIntervalSeconds}s, papers=${reset.paperLimit}.`
       );
     } catch (err) {
       showToast(
@@ -141,23 +139,18 @@ export const DataIngestionManagementPage: React.FC = () => {
               Data Ingestion Management
             </h1>
             <p className="text-xs text-text-muted">
-              Standalone Managed Worker Control, .env Schedule Settings &amp; Fail-Closed 5-Stage Gate
+              Managed worker control, schedule settings &amp; 5-stage readiness gate
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <span
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold border ${
-              connectionStatus === 'CONNECTED'
-                ? 'bg-accent-green/15 text-accent-green border-accent-green/30'
-                : connectionStatus === 'DEGRADED'
-                ? 'bg-accent-amber/15 text-accent-amber border-accent-amber/30'
-                : 'bg-accent-red/15 text-accent-red border-accent-red/30'
-            }`}
-          >
-            {connectionStatus}
-          </span>
+          <ConnectionStatusBadge isConnected={!isOffline} />
+          {lastSyncedAt && (
+            <span className="text-[11px] font-mono text-text-muted hidden md:inline">
+              Synced: {lastSyncedAt}
+            </span>
+          )}
 
           <div className="flex items-center gap-2 bg-surface-elevated border border-border-subtle rounded-lg px-3 py-1.5 text-xs text-text-primary font-medium">
             <Calendar className="w-3.5 h-3.5 text-text-muted" />
@@ -180,16 +173,6 @@ export const DataIngestionManagementPage: React.FC = () => {
               </option>
             </select>
           </div>
-
-          {/* <button
-            type="button"
-            onClick={refresh}
-            disabled={isFetching}
-            className="p-2 rounded-lg bg-surface-elevated border border-border-subtle hover:bg-surface-elevated/80 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
-            title={lastSyncedAt ? `Last synced: ${lastSyncedAt}` : 'Refresh live telemetry'}
-          >
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin text-accent-blue' : ''}`} />
-          </button> */}
         </div>
       </div>
 
@@ -198,10 +181,9 @@ export const DataIngestionManagementPage: React.FC = () => {
         <div className="p-3.5 rounded-xl bg-accent-red/10 border border-accent-red/40 text-accent-red text-xs font-mono flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
           <div>
-            <div className="font-bold">Backend API Unreachable — Zero-Fallback Mode Active</div>
+            <div className="font-bold">Backend API Service Unreachable</div>
             <div className="text-text-secondary mt-0.5">
-              {errorMessage || 'Cannot reach /api/v1/worker/* endpoints.'} Start FastAPI via{' '}
-              <code>python scripts/run_api.py</code>.
+              {errorMessage || 'Cannot reach worker telemetry service.'}
             </div>
           </div>
         </div>

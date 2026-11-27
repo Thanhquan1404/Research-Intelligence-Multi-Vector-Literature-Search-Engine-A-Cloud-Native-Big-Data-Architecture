@@ -8,8 +8,10 @@ export interface DashboardLayoutProps {
   onPageSelect: (page: PageId) => void;
   pageTitle: string;
   maxUsagePct: number;
+  isMockMode?: boolean;
+  isApiConnected?: boolean;
   isSysusrAuthenticated?: boolean;
-  lastUpdated?: string;
+  lastUpdated?: string | null;
   children: React.ReactNode;
 }
 
@@ -18,6 +20,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   onPageSelect,
   pageTitle,
   maxUsagePct,
+  isMockMode = false,
+  isApiConnected = true,
   isSysusrAuthenticated = false,
   lastUpdated,
   children,
@@ -36,7 +40,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         {/* Top Header */}
         <TopHeader
           pageTitle={pageTitle}
-          isMockMode={true}
+          isMockMode={isMockMode}
+          isApiConnected={isApiConnected}
           isSysusrAuthenticated={isSysusrAuthenticated}
           lastUpdated={lastUpdated}
         />

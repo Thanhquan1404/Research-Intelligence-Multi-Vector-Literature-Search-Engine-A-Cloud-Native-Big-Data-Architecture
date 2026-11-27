@@ -5,7 +5,8 @@ import { useOverviewData } from '../hooks/useOverviewData';
 import { StorageMetricCard } from '../features/overview/StorageMetricCard';
 import { StorageGrowthAreaChart } from '../components/charts/StorageGrowthAreaChart';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
-import { HardDrive, FileSpreadsheet, Database, Server, TrendingUp, RefreshCw, AlertCircle, X } from 'lucide-react';
+import { ConnectionStatusBadge } from '../components/ui/ConnectionStatusBadge';
+import { HardDrive, FileSpreadsheet, Database, Server, TrendingUp, AlertCircle, X } from 'lucide-react';
 import { formatBytes } from '../utils/formatBytes';
 
 export interface OverviewPageProps {
@@ -19,11 +20,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
     growthPoints,
     unit,
     setUnit,
-    isFetching,
     errorMessage,
     lastSyncedAt,
-    refresh,
   } = useOverviewData();
+
+  const isApiConnected = !errorMessage && domainData !== null;
 
   const [showErrorToast, setShowErrorToast] = useState<boolean>(false);
 
@@ -58,12 +59,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
               </p>
               <div className="pt-2 flex items-center gap-2">
                 <button
-                  onClick={() => refresh()}
-                  className="px-2.5 py-1 rounded-md bg-accent-red/20 text-accent-red hover:bg-accent-red/30 font-medium transition-colors"
-                >
-                  Retry Fetch
-                </button>
-                <button
                   onClick={() => setShowErrorToast(false)}
                   className="px-2 py-1 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors"
                 >
@@ -81,69 +76,56 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
         </div>
       )}
 
-      {/* Page Title & Context Header */}
+      {/* Page Title & Standardized 2-State Connection Status */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-text-primary tracking-tight">
-            System Overview & Capacity Dashboard
+            System Overview &amp; Capacity
           </h2>
           <p className="text-xs text-text-secondary mt-0.5">
             Real-time lakehouse telemetry, storage growth trajectory, and temporal analytics.
           </p>
         </div>
 
-        {/* Global Manual Refresh Button */}
         <div className="flex items-center gap-3">
+          <ConnectionStatusBadge isConnected={isApiConnected} />
           {lastSyncedAt && (
             <span className="text-[11px] text-text-muted font-mono hidden md:inline">
               Synced: {lastSyncedAt}
             </span>
           )}
-          <button
-            onClick={() => refresh()}
-            disabled={isFetching}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-subtle/80 bg-surface-elevated/40 hover:bg-surface-elevated text-xs font-mono text-text-primary transition-all disabled:opacity-50"
-            title="Trigger instant telemetry refresh"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-accent-blue ${
-                isFetching ? 'animate-spin' : ''
-              }`}
-            />
-            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
         </div>
       </div>
 
       {/* SECTION 1: Capacity Dashboard (Storage Domain Utilization) */}
       <div className={`grid grid-cols-1 gap-4 ${domainData?.vm_host_disk ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'}`}>
-        {/* Card 1: MinIO Raw PDFs (No fake quota) */}
+        {/* Card 1: MinIO Raw PDFs */}
         <StorageMetricCard
           title="MinIO Raw PDFs"
           icon={<HardDrive className="w-4 h-4 text-accent-teal" />}
-          consumedText={formatBytes(domainData?.raw_pdf_bucket.bytes ?? 0)}
+          consumedText={domainData ? formatBytes(domainData.raw_pdf_bucket.bytes) : '—'}
           percentage={undefined}
-          itemCountText={`${(domainData?.raw_pdf_bucket.object_count ?? 0).toLocaleString()} PDF files`}
-          tagText="Prune candidate • Raw staging lake"
+          itemCountText={domainData ? `${domainData.raw_pdf_bucket.object_count.toLocaleString()} PDF files` : '—'}
+          tagText="Raw staging lake"
         />
 
-        {/* Card 2: MinIO Parquet Lake (No fake quota) */}
+        {/* Card 2: MinIO Parquet Lake */}
         <StorageMetricCard
           title="MinIO Parquet Lake"
           icon={<FileSpreadsheet className="w-4 h-4 text-accent-blue" />}
-          consumedText={formatBytes(domainData?.parquet_lake_bucket.bytes ?? 0)}
+          consumedText={domainData ? formatBytes(domainData.parquet_lake_bucket.bytes) : '—'}
           percentage={undefined}
-          itemCountText={`${(domainData?.parquet_lake_bucket.object_count ?? 0).toLocaleString()} IMRaD tables`}
-          tagText="Columnar Snappy • 3.4x compressed"
+          itemCountText={domainData ? `${domainData.parquet_lake_bucket.object_count.toLocaleString()} IMRaD tables` : '—'}
+          tagText="Snappy columnar"
         />
 
-        {/* Card 3: Postgre PgVector (No fake quota) */}
+        {/* Card 3: PostgreSQL pgvector */}
         <StorageMetricCard
-          title="Postgre PgVector"
+          title="PostgreSQL pgvector"
           icon={<Database className="w-4 h-4 text-accent-purple" />}
-          consumedText={formatBytes(domainData?.pgvector_store.total_bytes ?? 0)}
+          consumedText={domainData ? formatBytes(domainData.pgvector_store.total_bytes) : '—'}
           percentage={undefined}
-          itemCountText={`${(domainData?.pgvector_store.embeddings_rows ?? 0).toLocaleString()} vectorized papers`}
+          itemCountText={domainData ? `${domainData.pgvector_store.embeddings_rows.toLocaleString()} vectorized papers` : '—'}
           tagText="768-dim SPECTER2 + Indexes"
         />
 
