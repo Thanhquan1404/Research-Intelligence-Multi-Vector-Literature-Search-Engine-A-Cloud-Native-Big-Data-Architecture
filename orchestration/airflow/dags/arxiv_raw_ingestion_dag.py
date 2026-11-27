@@ -1,5 +1,11 @@
-"""Airflow DAG: arXiv Raw Data Acquisition & Ingestion Pipeline.
+"""[ARCHIVED — Apache Airflow Deactivated]
+Replaced by Standalone Managed Data Ingestion Worker:
+  - Runner:   scripts/run_worker.py
+  - Use Case: src/application/use_cases/run_managed_ingestion_worker_use_case.py
+  - Config:   configs/ingestion_worker_orchestration_config.py (.env + data/worker/worker_settings.json)
+  - API:      /api/v1/worker/*
 
+Historical DAG: arXiv Raw Data Acquisition & Ingestion Pipeline.
 Orchestrated on Local Host (Node A / Apple Silicon M3), storing preprints
 into MinIO S3 Lake (Node B / 100.124.35.38:9000).
 """

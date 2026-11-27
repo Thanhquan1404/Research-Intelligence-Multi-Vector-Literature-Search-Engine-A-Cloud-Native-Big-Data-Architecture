@@ -7,11 +7,13 @@ import { NodeHealthPage } from '../pages/NodeHealthPage';
 import { SystemTopologyPage } from '../pages/SystemTopologyPage';
 import { SysusrPurgePage } from '../pages/SysusrPurgePage';
 import { SearchEnginePage } from '../pages/SearchEnginePage';
-import { AirflowManagementPage } from '../pages/AirflowManagementPage';
+// [ARCHIVED: Apache Airflow Deactivated — Replaced by DataIngestionManagementPage]
+// import { AirflowManagementPage } from '../pages/AirflowManagementPage';
+import { DataIngestionManagementPage } from '../pages/DataIngestionManagementPage';
 import { useTelemetry } from '../hooks/useTelemetry';
 
 export const App: React.FC = () => {
-  const [activePage, setActivePage] = useState<PageId>('airflow');
+  const [activePage, setActivePage] = useState<PageId>('ingestion');
   const { snapshot, purgeMockStorage } = useTelemetry(2500);
 
   const getPageTitle = (page: PageId): string => {
@@ -26,8 +28,10 @@ export const App: React.FC = () => {
         return 'System Topology & Service Connectivity';
       case 'search':
         return 'Multi-Vector Search Engine';
-      case 'airflow':
-        return 'Airflow Workflow Orchestration & DAG Scheduling';
+      // case 'airflow':
+      //   return 'Airflow Workflow Orchestration & DAG Scheduling';
+      case 'ingestion':
+        return 'Data Ingestion Management & Worker Control';
       case 'purge':
         return 'Sysusr Force-Delete Console';
       case 'settings':
@@ -74,7 +78,9 @@ export const App: React.FC = () => {
 
       {activePage === 'search' && <SearchEnginePage />}
 
-      {activePage === 'airflow' && <AirflowManagementPage />}
+      {/* [ARCHIVED: AirflowManagementPage replaced by DataIngestionManagementPage] */}
+      {/* {activePage === 'airflow' && <AirflowManagementPage />} */}
+      {activePage === 'ingestion' && <DataIngestionManagementPage />}
 
       {activePage === 'purge' && (
         <SysusrPurgePage onPurgeExecuted={(tier) => purgeMockStorage(tier)} />

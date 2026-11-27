@@ -15,11 +15,13 @@ import sys
 import time
 from pathlib import Path
 
-# Auto-re-exec into .venv-airflow if not already running inside it
-_project_root = Path(__file__).resolve().parent.parent
-_venv_python = _project_root / ".venv-airflow" / "bin" / "python"
-if _venv_python.exists() and Path(sys.executable).resolve() != _venv_python.resolve():
-    os.execv(str(_venv_python), [str(_venv_python), *sys.argv])
+# [ARCHIVED: Apache Airflow Deactivated]
+# Auto-re-exec into .venv-airflow is disabled; Airflow has been replaced by the
+# standalone Managed Data Ingestion Worker (python scripts/run_worker.py).
+# _project_root = Path(__file__).resolve().parent.parent
+# _venv_python = _project_root / ".venv-airflow" / "bin" / "python"
+# if _venv_python.exists() and Path(sys.executable).resolve() != _venv_python.resolve():
+#     os.execv(str(_venv_python), [str(_venv_python), *sys.argv])
 
 import urllib.error
 import urllib.request
@@ -336,30 +338,43 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    """Main CLI entrypoint."""
+    """Main CLI entrypoint (ARCHIVED — Airflow deactivated)."""
     parser = build_parser()
-    args = parser.parse_args()
+    parser.parse_args()
     console = Console()
-
-    if args.status:
-        return print_status(console)
-
-    if args.stop:
-        return stop_airflow(console)
-
-    run_webserver = True
-    run_scheduler = True
-    if args.webserver and not args.scheduler:
-        run_scheduler = False
-    elif args.scheduler and not args.webserver:
-        run_webserver = False
-
-    return start_airflow(
-        console=console,
-        run_webserver=run_webserver,
-        run_scheduler=run_scheduler,
-        daemon=args.daemon,
+    console.print(
+        Panel(
+            "[bold yellow]Apache Airflow Orchestrator Is Archived / Deactivated[/bold yellow]\n\n"
+            "Data ingestion scheduling and pipeline execution have migrated to the\n"
+            "standalone Managed Data Ingestion Worker.\n\n"
+            "[bold cyan]Use instead:[/bold cyan]\n"
+            "  python scripts/run_worker.py                 # Start continuous worker loop\n"
+            "  python scripts/run_worker.py --once          # Execute one pre-flight gated cycle\n"
+            "  python scripts/run_worker.py --reset-from-env  # Reset settings from .env\n"
+            "  python scripts/run_worker.py --help          # Show full CLI documentation",
+            border_style="yellow",
+            title="ARCHIVED: Airflow Runner",
+        )
     )
+    return 0
+
+    # --- Historical Airflow Runner Logic (Commented Out / Preserved for Reference) ---
+    # if args.status:
+    #     return print_status(console)
+    # if args.stop:
+    #     return stop_airflow(console)
+    # run_webserver = True
+    # run_scheduler = True
+    # if args.webserver and not args.scheduler:
+    #     run_scheduler = False
+    # elif args.scheduler and not args.webserver:
+    #     run_webserver = False
+    # return start_airflow(
+    #     console=console,
+    #     run_webserver=run_webserver,
+    #     run_scheduler=run_scheduler,
+    #     daemon=args.daemon,
+    # )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,9 @@
-"""Airflow DAG: arXiv Paper Structuring, IMRaD Role Mapping & Quality Gate.
+"""[ARCHIVED — Apache Airflow Deactivated]
+Replaced by Standalone Managed Data Ingestion Worker:
+  - Runner:   scripts/run_worker.py
+  - Use Case: src/application/use_cases/run_managed_ingestion_worker_use_case.py (Stations 3-4)
 
+Historical DAG: arXiv Paper Structuring, IMRaD Role Mapping & Quality Gate.
 Orchestrated on Local Host (Node A / Apple Silicon M3) using local PySpark
 and PyPDF text extraction, writing Snappy Parquet partitions to MinIO on Node B.
 """

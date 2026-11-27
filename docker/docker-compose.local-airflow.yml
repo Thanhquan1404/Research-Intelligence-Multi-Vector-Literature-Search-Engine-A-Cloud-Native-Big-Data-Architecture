@@ -1,5 +1,12 @@
+# ==============================================================================
+# [ARCHIVED — Apache Airflow Deactivated]
+# Replaced by the standalone Managed Data Ingestion Worker (scripts/run_worker.py).
+# All services below are gated behind the opt-in profile `archived-airflow` so
+# `docker compose` never starts Airflow accidentally while preserving history.
+# ==============================================================================
 services:
   airflow-postgres:
+    profiles: ["archived-airflow"]
     image: postgres:16-alpine
     container_name: arxiv-airflow-metastore
     ports:
@@ -17,6 +24,7 @@ services:
       retries: 10
 
   airflow-init:
+    profiles: ["archived-airflow"]
     build:
       context: ..
       dockerfile: docker/Dockerfile.local-airflow
@@ -44,6 +52,7 @@ services:
         condition: service_healthy
 
   airflow-webserver:
+    profiles: ["archived-airflow"]
     build:
       context: ..
       dockerfile: docker/Dockerfile.local-airflow
@@ -77,6 +86,7 @@ services:
       retries: 5
 
   airflow-scheduler:
+    profiles: ["archived-airflow"]
     build:
       context: ..
       dockerfile: docker/Dockerfile.local-airflow

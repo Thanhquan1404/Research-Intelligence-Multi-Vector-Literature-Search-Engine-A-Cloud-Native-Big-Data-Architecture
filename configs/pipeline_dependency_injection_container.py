@@ -8,6 +8,9 @@ from configs.arxiv_pipeline_orchestration_config import (
     ArxivPipelineOrchestrationConfig,
 )
 from configs.filesystem_storage_path_config import StoragePathConfig
+from configs.ingestion_worker_orchestration_config import (
+    IngestionWorkerOrchestrationConfig,
+)
 from configs.kafka_streaming_orchestration_config import (
     KafkaStreamingOrchestrationConfig,
 )
@@ -42,6 +45,9 @@ from src.application.stations.arxiv_quality_audit_station import (
 )
 from src.application.use_cases.run_arxiv_pipeline_use_case import (
     RunArxivPipelineUseCase,
+)
+from src.application.use_cases.run_managed_ingestion_worker_use_case import (
+    RunManagedIngestionWorkerUseCase,
 )
 from src.application.use_cases.run_rich_terminal_dashboard_use_case import (
     RunRichTerminalDashboardUseCase,
@@ -135,6 +141,9 @@ from src.infrastructure.adapters.minio_s3_parquet_data_lake_adapter import (
 from src.infrastructure.adapters.minio_s3_transient_blob_storage_adapter import (
     MinioS3TransientBlobStorageAdapter,
 )
+from src.infrastructure.adapters.pipeline_stage_readiness_prober_adapter import (
+    PipelineStageReadinessProberAdapter,
+)
 from src.infrastructure.adapters.pyarrow_hierarchical_parquet_serializer import (
     PyArrowHierarchicalParquetSerializer,
 )
@@ -168,9 +177,14 @@ from src.infrastructure.repositories.console_print_paper_vector_repository impor
 from src.infrastructure.repositories.filesystem_arxiv_paper_repository import (
     FilesystemDocumentRepository,
 )
+from src.infrastructure.repositories.json_ingestion_worker_state_repository import (
+    JsonIngestionWorkerStateRepository,
+)
 from src.infrastructure.repositories.postgresql_pgvector_paper_repository import (
     PostgresqlPgvectorPaperRepository,
 )
+from src.domain.entities.ingestion_worker_state import IngestionWorkerSettings
+from src.shared.dot_env_file_loader import load_dot_env
 
 
 class PipelineDependencyInjectionContainer:
@@ -189,7 +203,9 @@ class PipelineDependencyInjectionContainer:
         spark_config: PySparkLakeProcessingConfig | None = None,
         vectorization_config: VectorizationOrchestrationConfig | None = None,
         search_config: MultiVectorSearchConfig | None = None,
+        worker_config: IngestionWorkerOrchestrationConfig | None = None,
     ) -> None:
+        load_dot_env()
         self.storage_config = storage_config or StoragePathConfig()
         self.pipeline_config = pipeline_config or ArxivPipelineOrchestrationConfig()
         self.dashboard_config = dashboard_config or RichTerminalDashboardConfig()
@@ -201,6 +217,7 @@ class PipelineDependencyInjectionContainer:
         self.spark_config = spark_config or PySparkLakeProcessingConfig.from_env()
         self.vectorization_config = vectorization_config or VectorizationOrchestrationConfig.from_env()
         self.search_config = search_config or MultiVectorSearchConfig.from_env()
+        self.worker_config = worker_config or IngestionWorkerOrchestrationConfig.from_env()
         self.storage_config.ensure_dirs()
 
     def get_document_repository(self) -> FilesystemDocumentRepository:
@@ -545,4 +562,94 @@ class PipelineDependencyInjectionContainer:
             quota_policy=quota_policy,
             text_builder=text_builder,
             validator=validator,
+        )
+
+    def get_worker_env_defaults(self) -> IngestionWorkerSettings:
+        """Build initial IngestionWorkerSettings seeded from .env configuration."""
+        return IngestionWorkerSettings(
+            loop_interval_seconds=self.worker_config.loop_interval_seconds,
+            paper_limit=self.worker_config.paper_limit,
+            categories=list(self.worker_config.categories),
+            force_download=self.worker_config.force_download,
+            run_vectorization=self.worker_config.run_vectorization,
+            config_source="env",
+        )
+
+    def get_worker_state_repository(self) -> JsonIngestionWorkerStateRepository:
+        """Construct atomic JSON IPC state repository for the standalone worker."""
+        return JsonIngestionWorkerStateRepository(
+            state_dir=self.worker_config.state_dir,
+            heartbeat_stale_threshold_seconds=self.worker_config.heartbeat_stale_threshold_seconds,
+            max_history_entries=self.worker_config.max_history_entries,
+        )
+
+    def get_pipeline_stage_readiness_prober(self) -> PipelineStageReadinessProberAdapter:
+        """Construct fail-closed 5-stage pipeline readiness prober aligned with .env."""
+        return PipelineStageReadinessProberAdapter(
+            arxiv_api_url=f"{self.pipeline_config.arxiv_api_url}?search_query=cat:cs.AI&max_results=1",
+            kafka_enabled=self.kafka_config.enabled,
+            kafka_bootstrap_servers=self.kafka_config.bootstrap_servers,
+            minio_endpoint=self.minio_config.endpoint_url,
+            pgvector_host=self.pgvector_config.host,
+            pgvector_port=self.pgvector_config.port,
+            specter_host=self.specter_config.host,
+            specter_port=self.specter_config.port,
+            timeout_seconds=self.worker_config.probe_timeout_seconds,
+        )
+
+    def build_pipeline_use_case_with_overrides(
+        self,
+        paper_limit: int,
+        categories: list[str],
+        force_download: bool,
+        run_id: str = "",
+    ) -> RunArxivPipelineUseCase:
+        """Assemble Stations 1-4 pipeline use case with dynamic worker overrides."""
+        emitter = self.get_event_emitter(run_id=run_id)
+        ingest_station = ArxivPaperIngestionStation(
+            api=self.get_arxiv_api_client(),
+            downloader=self.get_pdf_downloader(),
+            repo=self.get_document_repository(),
+            categories=list(categories),
+            limit=paper_limit,
+            force_download=force_download,
+            producer=self.get_streaming_producer(),
+            blob_storage=self.get_transient_blob_storage(),
+            dlq=self.get_dead_letter_queue(),
+            arvix_urls_topic=self.kafka_config.arvix_urls_topic,
+            pdf_ready_topic=self.kafka_config.pdf_ready_topic,
+            raw_staging_bucket=self.minio_config.raw_staging_bucket,
+            max_raw_paper_size_bytes=self.pipeline_config.max_raw_paper_size_bytes,
+            allow_overwrite_existing=self.pipeline_config.allow_overwrite_existing,
+        )
+        return RunArxivPipelineUseCase(
+            health_station=self.build_health_station(),
+            ingest_station=ingest_station,
+            structuring_station=self.build_structuring_station(emitter=emitter),
+            audit_station=self.build_audit_station(),
+            skip_health_check=self.pipeline_config.skip_health_check,
+            skip_ingest=self.pipeline_config.reprocess_only,
+            run_audit=self.worker_config.run_audit,
+        )
+
+    def build_vectorization_use_case_with_limit(
+        self, limit_papers: int
+    ) -> VectorizeArxivParquetUseCase:
+        """Assemble Station 5 vectorization use case with dynamic paper limit."""
+        from dataclasses import replace
+
+        original_cfg = self.vectorization_config
+        try:
+            self.vectorization_config = replace(original_cfg, limit_papers=limit_papers)
+            return self.build_vectorization_use_case()
+        finally:
+            self.vectorization_config = original_cfg
+
+    def build_managed_ingestion_worker_use_case(self) -> RunManagedIngestionWorkerUseCase:
+        """Assemble fail-closed RunManagedIngestionWorkerUseCase for scripts/run_worker.py."""
+        return RunManagedIngestionWorkerUseCase(
+            readiness_prober=self.get_pipeline_stage_readiness_prober(),
+            state_repository=self.get_worker_state_repository(),
+            pipeline_factory=self.build_pipeline_use_case_with_overrides,
+            vectorization_factory=self.build_vectorization_use_case_with_limit,
         )

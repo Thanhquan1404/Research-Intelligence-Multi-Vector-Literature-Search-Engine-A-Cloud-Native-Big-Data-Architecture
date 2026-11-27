@@ -1,5 +1,10 @@
-"""Airflow DAG: Remote Neural Embedding & PostgreSQL pgvector Upsert.
+"""[ARCHIVED — Apache Airflow Deactivated]
+Replaced by Standalone Managed Data Ingestion Worker (Station 5 chaining):
+  - Runner:   scripts/run_worker.py
+  - Use Case: src/application/use_cases/run_managed_ingestion_worker_use_case.py
+  - Pre-Flight Gate: src/infrastructure/adapters/pipeline_stage_readiness_prober_adapter.py
 
+Historical DAG: Remote Neural Embedding & PostgreSQL pgvector Upsert.
 Orchestrated on Local Host (Node A), dispatching batch inference requests
 to Node C GPU daemon (100.110.42.27:9555) and committing 768-dim embeddings
 to PostgreSQL 16 on Node B (100.124.35.38:5432).

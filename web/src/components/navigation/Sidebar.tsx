@@ -8,8 +8,10 @@ import {
   Network,
   Search,
   Settings,
+  DatabaseZap,
 } from 'lucide-react';
-import { AirflowPinwheelLogo } from '../../features/airflow/AirflowPinwheelLogo';
+// [ARCHIVED: Apache Airflow Deactivated]
+// import { AirflowPinwheelLogo } from '../../features/airflow/AirflowPinwheelLogo';
 
 export type PageId =
   | 'overview'
@@ -17,7 +19,8 @@ export type PageId =
   | 'nodes'
   | 'topology'
   | 'search'
-  | 'airflow'
+  // | 'airflow'
+  | 'ingestion'
   | 'purge'
   | 'settings';
 
@@ -63,11 +66,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       description: 'Multi-vector AI engine',
       icon: <Search className="w-4 h-4" />,
     },
+    // [ARCHIVED: Airflow Management renamed to Data Ingestion Management]
+    // {
+    //   id: 'airflow' as PageId,
+    //   label: 'Airflow Management',
+    //   description: 'Workflows & DAG schedule',
+    //   icon: <AirflowPinwheelLogo className="w-4 h-4" />,
+    // },
     {
-      id: 'airflow' as PageId,
-      label: 'Airflow Management',
-      description: 'Workflows & DAG schedule',
-      icon: <AirflowPinwheelLogo className="w-4 h-4" />,
+      id: 'ingestion' as PageId,
+      label: 'Worker Management',
+      description: 'Worker & pipeline schedule',
+      icon: <DatabaseZap className="w-4 h-4" />,
     },
     {
       id: 'purge' as PageId,

@@ -1,5 +1,8 @@
-"""Airflow DAG: Daily Lakehouse Retention & Storage Compaction.
+"""[ARCHIVED — Apache Airflow Deactivated]
+Parked for future dedicated maintenance worker phase.
+Ingestion & vectorization scheduling is now managed by scripts/run_worker.py.
 
+Historical DAG: Daily Lakehouse Retention & Storage Compaction.
 Orchestrated on Local Host (Node A), managing MinIO retention pruning
 and triggering PostgreSQL index VACUUM on Node B.
 """
