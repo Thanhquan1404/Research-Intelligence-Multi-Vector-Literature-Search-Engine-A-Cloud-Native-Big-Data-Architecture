@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { RefreshCw, Calendar, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { RefreshCw, Calendar, CheckCircle2, AlertCircle } from 'lucide-react';
 import { AirflowPinwheelLogo } from '../features/airflow/AirflowPinwheelLogo';
 import { AirflowHeroKpiStrip } from '../features/airflow/AirflowHeroKpiStrip';
 import { AirflowExecutionTrendChart } from '../features/airflow/AirflowExecutionTrendChart';
@@ -7,8 +7,12 @@ import { AirflowExecutionSettingsCard } from '../features/airflow/AirflowExecuti
 import { AirflowRecentWorkflowsTable } from '../features/airflow/AirflowRecentWorkflowsTable';
 import { AirflowSystemStatusCard } from '../features/airflow/AirflowSystemStatusCard';
 import {
+  AirflowExecutionSettings,
+  AirflowKpiMetrics,
   AirflowScheduleInterval,
+  AirflowSystemStatus,
   AirflowTimeWindow,
+  AirflowTrendPoint,
   AirflowWorkflowRun,
 } from '../types/airflow.types';
 import {
@@ -18,6 +22,7 @@ import {
   mockAirflowKpis,
   mockRecentWorkflows,
 } from '../mock/mockAirflowData';
+import { airflowApiClient } from '../api/airflowApiClient';
 
 export const AirflowManagementPage: React.FC = () => {
   const [timeWindow, setTimeWindow] = useState<AirflowTimeWindow>('24h');
@@ -26,128 +31,100 @@ export const AirflowManagementPage: React.FC = () => {
     new Date().toLocaleTimeString('en-US', { hour12: false })
   );
 
-  const [settings, setSettings] = useState(defaultAirflowExecutionSettings);
-  const [isTriggering, setIsTriggering] = useState<boolean>(false);
+  const [settings, setSettings] = useState<AirflowExecutionSettings>(
+    defaultAirflowExecutionSettings
+  );
+  const [systemStatus, setSystemStatus] = useState<AirflowSystemStatus>(
+    defaultAirflowSystemStatus
+  );
+  const [kpis, setKpis] = useState<AirflowKpiMetrics>(mockAirflowKpis['24h']);
+  const [trend, setTrend] = useState<AirflowTrendPoint[]>(mockAirflowExecutionTrend['24h']);
   const [workflows, setWorkflows] = useState<AirflowWorkflowRun[]>(mockRecentWorkflows);
+
+  const [isTriggering, setIsTriggering] = useState<boolean>(false);
   const [notification, setNotification] = useState<{
-    type: 'success' | 'info';
+    type: 'success' | 'info' | 'error';
     message: string;
   } | null>(null);
 
-  const currentKpis = mockAirflowKpis[timeWindow];
-  const currentTrend = mockAirflowExecutionTrend[timeWindow];
+  // Fetch live telemetry from FastAPI backend
+  const fetchTelemetry = useCallback(async () => {
+    try {
+      const [liveStatus, liveOverview, liveRuns, liveSettings] = await Promise.all([
+        airflowApiClient.getSystemStatus().catch(() => defaultAirflowSystemStatus),
+        airflowApiClient.getOverview(timeWindow).catch(() => ({
+          kpis: mockAirflowKpis[timeWindow],
+          trend: mockAirflowExecutionTrend[timeWindow],
+        })),
+        airflowApiClient.getRecentRuns(15).catch(() => mockRecentWorkflows),
+        airflowApiClient.getSettings().catch(() => defaultAirflowExecutionSettings),
+      ]);
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
+      setSystemStatus(liveStatus);
+      if (liveOverview.kpis) setKpis(liveOverview.kpis);
+      if (liveOverview.trend) setTrend(liveOverview.trend);
+      if (liveRuns && liveRuns.length > 0) setWorkflows(liveRuns);
+      if (liveSettings) setSettings(liveSettings);
+
       setSyncedTime(new Date().toLocaleTimeString('en-US', { hour12: false }));
-    }, 600);
+    } catch (err) {
+      console.error('Failed to fetch live Airflow telemetry:', err);
+    }
+  }, [timeWindow]);
+
+  useEffect(() => {
+    fetchTelemetry();
+  }, [fetchTelemetry]);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await fetchTelemetry();
+    setIsRefreshing(false);
   };
 
-  const handleApplySettings = (interval: AirflowScheduleInterval, batchSize: number) => {
-    // Calculate new simulated Next Run time based on interval
-    const now = new Date();
-    let addMinutes = 60;
-    if (interval === '15m') addMinutes = 15;
-    else if (interval === '30m') addMinutes = 30;
-    else if (interval === '1h') addMinutes = 60;
-    else if (interval === '2h') addMinutes = 120;
-    else if (interval === '6h') addMinutes = 360;
-    else if (interval === '12h') addMinutes = 720;
-    else if (interval === '24h') addMinutes = 1440;
+  const handleApplySettings = async (interval: AirflowScheduleInterval, batchSize: number) => {
+    try {
+      const updated = await airflowApiClient.updateSettings(interval, batchSize);
+      setSettings(updated);
 
-    const nextDate = new Date(now.getTime() + addMinutes * 60000);
-    const nextFormatted = nextDate.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    });
+      setNotification({
+        type: 'success',
+        message: `Pipeline settings updated to every ${interval} with ${batchSize} papers/run. Next run: ${updated.nextRun}`,
+      });
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: `Failed to update settings: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
 
-    setSettings({
-      scheduleInterval: interval,
-      batchSize: batchSize,
-      nextRun: nextFormatted,
-    });
-
-    setNotification({
-      type: 'success',
-      message: `DAG schedule updated to every ${interval} with ${batchSize} papers/run. Next run: ${nextFormatted}`,
-    });
-
-    setTimeout(() => setNotification(null), 4000);
+    setTimeout(() => setNotification(null), 5000);
   };
 
-  const handleTriggerRunNow = () => {
+  const handleTriggerRunNow = async () => {
     setIsTriggering(true);
     setNotification({
       type: 'info',
       message: `Triggering immediate execution on Local M3 (Node A) -> Node B MinIO (${settings.batchSize} papers)...`,
     });
 
-    setTimeout(() => {
-      setIsTriggering(false);
-      const newRun: AirflowWorkflowRun = {
-        id: `run-manual-${Date.now()}`,
-        workflowName: 'arxiv_raw_ingestion_pipeline',
-        description: 'Manual operator trigger on Node A (Local M3)',
-        lastRun: 'Just now',
-        status: 'Success',
-        duration: '1m 15s',
-        parameters: {
-          batchSize: settings.batchSize,
-          interval: 'manual',
-          targetHost: 'Node A (Local M3)',
-          targetBucket: 'raw-arxiv-pdfs (Node B: 100.124.35.38)',
-          workerName: 'LocalExecutor-manual',
-        },
-        tasks: [
-          {
-            id: `task-m-1`,
-            taskName: 'api_connectivity_health_check',
-            stationRole: 'Station 1: API Gateway Health',
-            status: 'Success',
-            duration: '110ms',
-            details: 'Export Atom feed healthy (200 OK)',
-          },
-          {
-            id: `task-m-2`,
-            taskName: 'atom_feed_metadata_discovery',
-            stationRole: 'Station 2: Discovery Feed Query',
-            status: 'Success',
-            duration: '1.2s',
-            details: `Identified ${settings.batchSize} papers from computer science feeds`,
-          },
-          {
-            id: `task-m-3`,
-            taskName: 'polite_pdf_binary_download',
-            stationRole: 'Station 2: Polite PDF Ingestion',
-            status: 'Success',
-            duration: '45s',
-            details: `Streamed ${settings.batchSize} preprints with polite backoff`,
-          },
-          {
-            id: `task-m-4`,
-            taskName: 'quarantine_and_storage_commit',
-            stationRole: 'Station 2: MinIO S3 Staging Commit',
-            status: 'Success',
-            duration: '28s',
-            details: `Committed ${settings.batchSize} PDFs to raw-arxiv-pdfs on Node B`,
-          },
-        ],
-      };
-
-      setWorkflows((prev) => [newRun, ...prev.slice(0, 4)]);
+    try {
+      const runId = await airflowApiClient.triggerRun(settings.batchSize, ['cs.AI']);
       setNotification({
         type: 'success',
-        message: `Pipeline run completed successfully! Ingested ${settings.batchSize} preprints.`,
+        message: `Execution successfully triggered! Run ID: ${runId}`,
       });
-
-      setTimeout(() => setNotification(null), 4000);
-    }, 1500);
+      // Refresh runs list immediately
+      await fetchTelemetry();
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: `Trigger failed: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    } finally {
+      setIsTriggering(false);
+      setTimeout(() => setNotification(null), 5000);
+    }
   };
 
   return (
@@ -163,7 +140,7 @@ export const AirflowManagementPage: React.FC = () => {
               Airflow Management
             </h1>
             <p className="text-xs text-text-muted">
-              Monitor workflows and control execution schedule
+              Monitor workflows and control execution schedule on Node A (M3 Host)
             </p>
           </div>
         </div>
@@ -214,21 +191,27 @@ export const AirflowManagementPage: React.FC = () => {
           className={`p-3 rounded-lg border text-xs font-mono flex items-center gap-2 transition-all animate-in fade-in slide-in-from-top-1 ${
             notification.type === 'success'
               ? 'bg-accent-green/10 border-accent-green/30 text-accent-green'
+              : notification.type === 'error'
+              ? 'bg-accent-red/10 border-accent-red/30 text-accent-red'
               : 'bg-accent-blue/10 border-accent-blue/30 text-accent-blue'
           }`}
         >
-          <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+          {notification.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+          )}
           <span>{notification.message}</span>
         </div>
       )}
 
       {/* SECTION 1: Top KPI Hero Strip */}
-      <AirflowHeroKpiStrip metrics={currentKpis} />
+      <AirflowHeroKpiStrip metrics={kpis} />
 
       {/* SECTION 2: Execution Trend & Execution Settings (Middle Row) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8">
-          <AirflowExecutionTrendChart data={currentTrend} />
+          <AirflowExecutionTrendChart data={trend} />
         </div>
         <div className="lg:col-span-4">
           <AirflowExecutionSettingsCard
@@ -248,7 +231,7 @@ export const AirflowManagementPage: React.FC = () => {
           <AirflowRecentWorkflowsTable workflows={workflows} />
         </div>
         <div className="lg:col-span-4">
-          <AirflowSystemStatusCard status={defaultAirflowSystemStatus} />
+          <AirflowSystemStatusCard status={systemStatus} />
         </div>
       </div>
     </div>

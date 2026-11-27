@@ -4,7 +4,15 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+from pathlib import Path
+
+# Auto-re-exec into .venv if not already running inside it
+_project_root = Path(__file__).resolve().parent.parent
+_venv_python = _project_root / ".venv" / "bin" / "python"
+if _venv_python.exists() and sys.prefix != str(_project_root / ".venv"):
+    os.execv(str(_venv_python), [str(_venv_python), *sys.argv])
 
 try:
     import environment_bootstrap  # Ensures project root & src/ are on sys.path

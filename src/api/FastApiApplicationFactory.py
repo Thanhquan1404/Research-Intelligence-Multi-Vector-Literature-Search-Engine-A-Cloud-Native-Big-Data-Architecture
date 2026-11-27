@@ -40,6 +40,21 @@ from src.api.controller.v1.topology.ConnectionInspectorDetailEndpoint import (
 from src.api.controller.v1.storage.StorageGrowthHistoryEndpoint import (
     router as storage_growth_router,
 )
+from src.api.controller.v1.airflow.AirflowSystemStatusEndpoint import (
+    router as airflow_status_router,
+)
+from src.api.controller.v1.airflow.AirflowOverviewEndpoint import (
+    router as airflow_overview_router,
+)
+from src.api.controller.v1.airflow.AirflowDagRunsEndpoint import (
+    router as airflow_runs_router,
+)
+from src.api.controller.v1.airflow.AirflowTriggerDagEndpoint import (
+    router as airflow_trigger_router,
+)
+from src.api.controller.v1.airflow.AirflowExecutionSettingsEndpoint import (
+    router as airflow_settings_router,
+)
 from src.application.Features.search.MultiVectorSearchHandler import (
     MultiVectorSearchHandler,
 )
@@ -125,6 +140,11 @@ def create_fastapi_app(
     app.include_router(topology_connections_router, prefix="/api/v1")
     app.include_router(connection_inspector_router, prefix="/api/v1")
     app.include_router(storage_growth_router, prefix="/api/v1")
+    app.include_router(airflow_status_router, prefix="/api/v1")
+    app.include_router(airflow_overview_router, prefix="/api/v1")
+    app.include_router(airflow_runs_router, prefix="/api/v1")
+    app.include_router(airflow_trigger_router, prefix="/api/v1")
+    app.include_router(airflow_settings_router, prefix="/api/v1")
 
     @app.api_route("/health", methods=["GET", "HEAD"], tags=["Observability"], operation_id="system_health_check")
     def health_check() -> dict[str, str]:
