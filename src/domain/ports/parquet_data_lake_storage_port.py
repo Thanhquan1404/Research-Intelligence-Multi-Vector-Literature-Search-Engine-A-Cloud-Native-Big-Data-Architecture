@@ -20,6 +20,10 @@ class ParquetDataLakeStoragePort(ABC):
     def parquet_exists(self, bucket: str, key: str) -> bool:
         """Check if Parquet partition exists in lake."""
 
+    @abstractmethod
+    def delete_parquet(self, bucket: str, key: str) -> bool:
+        """Delete Parquet partition from lake (rollback when paper cannot be embedded)."""
+
 
 class NullParquetDataLakeStorage(ParquetDataLakeStoragePort):
     """Null-object implementation for offline runs."""
@@ -36,3 +40,6 @@ class NullParquetDataLakeStorage(ParquetDataLakeStoragePort):
 
     def parquet_exists(self, bucket: str, key: str) -> bool:
         return (bucket, key) in self._store
+
+    def delete_parquet(self, bucket: str, key: str) -> bool:
+        return self._store.pop((bucket, key), None) is not None

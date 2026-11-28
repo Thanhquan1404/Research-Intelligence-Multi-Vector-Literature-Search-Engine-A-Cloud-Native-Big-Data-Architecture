@@ -32,5 +32,5 @@ class SemanticChunkingOrchestrationConfig:
             window_size=int(os.getenv("CHUNKING_WINDOW_SIZE", "1")),
             fusion_alpha=float(os.getenv("CHUNKING_FUSION_ALPHA", "0.6")),
             min_section_tokens=int(os.getenv("CHUNKING_MIN_SECTION_TOKENS", "50")),
-            min_information_density=float(os.getenv("CHUNKING_MIN_INFO_DENSITY", "0.80")),
+            min_information_density=float(os.getenv("CHUNKING_MIN_INFO_DENSITY", "0.70")),
         )

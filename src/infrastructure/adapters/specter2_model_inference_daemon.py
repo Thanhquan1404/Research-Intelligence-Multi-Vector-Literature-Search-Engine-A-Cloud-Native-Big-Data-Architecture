@@ -38,7 +38,9 @@ class Specter2ModelInferenceDaemon:
         self._sock: socket.socket | None = None
 
     def start(self) -> None:
-        """Start listening for UDP embedding requests."""
+        """Eagerly load SPECTER2 weights, bind UDP socket, and serve requests."""
+        warmup_info = self._adapter.warmup()
+        logger.info("SPECTER2 UDP Daemon warmup status: %s", warmup_info)
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.bind((self._host, self._port))
         self._running = True

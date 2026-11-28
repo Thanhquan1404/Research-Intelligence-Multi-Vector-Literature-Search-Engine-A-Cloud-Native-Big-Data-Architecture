@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import csv
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
 
+from configs.filesystem_storage_path_config import StoragePathConfig
 from src.application.stations.arxiv_paper_ingestion_station import (
     ArxivPaperIngestionStation,
 )
@@ -16,18 +18,26 @@ from src.application.stations.arxiv_paper_structuring_station import (
 from src.domain.entities.arxiv_paper_metadata import PaperMetadata
 from src.domain.entities.hierarchical_paper_section import Section
 from src.domain.entities.paper_download_record import IngestRecord
+from src.domain.ports.arxiv_atom_feed_api_port import ArxivApiPort
 from src.domain.ports.dead_letter_queue_port import DeadLetterQueuePort
 from src.domain.ports.parquet_data_lake_storage_port import (
     ParquetDataLakeStoragePort,
 )
+from src.domain.ports.rejected_paper_registry_port import NullRejectedPaperRegistry
 from src.domain.ports.streaming_event_producer_port import (
     StreamingEventProducerPort,
 )
 from src.domain.ports.transient_blob_storage_port import (
     TransientBlobStoragePort,
 )
+from src.domain.services.paper_text_quality_gate_evaluator import (
+    PaperTextQualityGateEvaluator,
+)
 from src.infrastructure.adapters.pyarrow_hierarchical_parquet_serializer import (
     PyArrowHierarchicalParquetSerializer,
+)
+from src.infrastructure.repositories.filesystem_arxiv_paper_repository import (
+    FilesystemDocumentRepository,
 )
 
 
@@ -64,6 +74,9 @@ class MockParquetLake(ParquetDataLakeStoragePort):
 
     def parquet_exists(self, bucket: str, key: str) -> bool:
         return (bucket, key) in self.tables
+
+    def delete_parquet(self, bucket: str, key: str) -> bool:
+        return self.tables.pop((bucket, key), None) is not None
 
 
 class MockProducer(StreamingEventProducerPort):
@@ -323,6 +336,262 @@ class TestResilienceAndDropAndBurn(unittest.TestCase):
         self.assertEqual(res["reasons"], ["ALREADY_EXISTS_IN_DATA_LAKE_SKIPPED"])
         # Verify duplicate staged PDF was burned immediately
         self.assertIn("raw-arxiv-pdfs/raw/2405.33333.pdf", mock_blob.burned_keys)
+
+    def test_batch_summary_csv_handles_mixed_row_fieldnames(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = StoragePathConfig(data_dir=Path(tmp) / "data")
+            storage.ensure_dirs()
+            repo = FilesystemDocumentRepository(storage)
+            mixed_rows = [
+                {
+                    "doc_id": "2405_00001",
+                    "arxiv_id": "2405.00001",
+                    "title": "Cached Paper",
+                    "status": "cached",
+                    "reasons": "ALREADY_EXISTS_IN_DATA_LAKE_SKIPPED",
+                },
+                {
+                    "doc_id": "2405_00002",
+                    "arxiv_id": "2405.00002",
+                    "title": "Structured Paper",
+                    "status": "accepted",
+                    "post_filtered": False,
+                    "n_sections": 4,
+                    "sections_by_group": {"introduction": 1},
+                    "imrad_compliant": True,
+                    "total_chars": 3200,
+                    "reasons": "",
+                },
+            ]
+            repo.save_batch_summary({"total": 2}, mixed_rows)
+            with storage.summary_csv.open("r", encoding="utf-8", newline="") as fh:
+                parsed = list(csv.DictReader(fh))
+            self.assertEqual(len(parsed), 2)
+            self.assertEqual(parsed[0]["status"], "cached")
+            self.assertEqual(parsed[0]["imrad_compliant"], "")
+            self.assertEqual(parsed[1]["n_sections"], "4")
+            self.assertEqual(parsed[1]["total_chars"], "3200")
+
+    def test_discover_paginates_and_skips_already_ingested_parquet(self) -> None:
+        class _PaginatedApi(ArxivApiPort):
+            def __init__(self) -> None:
+                self.calls: list[tuple[str, int, int]] = []
+
+            def ping(self) -> tuple[bool, str]:
+                return True, "ok"
+
+            def discover_by_category(
+                self, category: str, max_results: int, start: int = 0
+            ) -> list[PaperMetadata]:
+                self.calls.append((category, max_results, start))
+                if start == 0:
+                    return [
+                        PaperMetadata(
+                            arxiv_id="2611.00001v1",
+                            title="Old Paper 1",
+                            abstract="Abstract 1",
+                            authors=["A"],
+                            primary_category=category,
+                            document_url="https://arxiv.org/pdf/2611.00001v1.pdf",
+                        ),
+                        PaperMetadata(
+                            arxiv_id="2611.00002v1",
+                            title="Old Paper 2",
+                            abstract="Abstract 2",
+                            authors=["B"],
+                            primary_category=category,
+                            document_url="https://arxiv.org/pdf/2611.00002v1.pdf",
+                        ),
+                    ]
+                return [
+                    PaperMetadata(
+                        arxiv_id="2611.00003v1",
+                        title="New Paper 3",
+                        abstract="Abstract 3",
+                        authors=["C"],
+                        primary_category=category,
+                        document_url="https://arxiv.org/pdf/2611.00003v1.pdf",
+                    ),
+                ]
+
+        mock_lake = MockParquetLake()
+        mock_lake.store_parquet("arxiv-parquet-lake", "category=cs.AI/2611.00001v1.parquet", b"PAR1")
+        mock_lake.store_parquet("arxiv-parquet-lake", "category=cs.AI/2611.00002v1.parquet", b"PAR1")
+        api = _PaginatedApi()
+        station = ArxivPaperIngestionStation(
+            api=api,
+            downloader=MockDownloader(),
+            repo=MockRepo(),
+            categories=["cs.AI"],
+            limit=2,
+            parquet_lake=mock_lake,
+            parquet_lake_bucket="arxiv-parquet-lake",
+        )
+        discovered = station.discover(save=False)
+        self.assertEqual([p.arxiv_id for p in discovered], ["2611.00003v1"])
+        self.assertEqual(api.calls, [("cs.AI", 2, 0), ("cs.AI", 2, 2)])
+
+    def test_structuring_batch_isolates_per_paper_exception(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = StoragePathConfig(data_dir=Path(tmp) / "data")
+            storage.ensure_dirs()
+            repo = FilesystemDocumentRepository(storage)
+            pdf1 = storage.raw_dir / "2611.10001.pdf"
+            pdf2 = storage.raw_dir / "2611.10002.pdf"
+            pdf1.write_bytes(b"%PDF-1.4\n")
+            pdf2.write_bytes(b"%PDF-1.4\n")
+            repo.save_discovered_papers(
+                [
+                    PaperMetadata(
+                        arxiv_id="2611.10001",
+                        title="Crashing Paper",
+                        abstract="Abstract 1 " * 20,
+                        authors=["Author 1"],
+                        primary_category="cs.AI",
+                    ),
+                    PaperMetadata(
+                        arxiv_id="2611.10002",
+                        title="Healthy Paper",
+                        abstract="Valid abstract discussing neural architectures and benchmarks in depth. " * 5,
+                        authors=["Author 2"],
+                        primary_category="cs.AI",
+                    ),
+                ]
+            )
+            repo.save_access_log(
+                [
+                    IngestRecord(
+                        native_id="2611.10001",
+                        document_url="https://arxiv.org/pdf/2611.10001.pdf",
+                        status=200,
+                        bytes_size=128,
+                        raw_path=str(pdf1),
+                    ),
+                    IngestRecord(
+                        native_id="2611.10002",
+                        document_url="https://arxiv.org/pdf/2611.10002.pdf",
+                        status=200,
+                        bytes_size=128,
+                        raw_path=str(pdf2),
+                    ),
+                ]
+            )
+            mock_dlq = MockDLQ()
+            station = ArxivPaperStructuringStation(
+                repo=repo,
+                extractor=MockExtractor(should_fail=False),
+                producer=MockProducer(),
+                blob_storage=MockBlobStorage(),
+                parquet_lake=MockParquetLake(),
+                parquet_serializer=PyArrowHierarchicalParquetSerializer(),
+                dlq=mock_dlq,
+            )
+            orig_process_one = station.process_one
+
+            def _flaky_process_one(
+                entry: IngestRecord, meta: PaperMetadata | None, fallback_title: str = ""
+            ) -> dict[str, Any]:
+                if entry.native_id == "2611.10001":
+                    raise RuntimeError("Simulated unhandled paper anomaly")
+                return orig_process_one(entry, meta, fallback_title=fallback_title)
+
+            station.process_one = _flaky_process_one  # type: ignore[method-assign]
+            res = station.execute()
+
+            results = res.details["summary"]["papers"]
+            self.assertEqual(len(results), 2)
+            self.assertEqual(results[0]["arxiv_id"], "2611.10001")
+            self.assertEqual(results[0]["status"], "quarantined")
+            self.assertIn("Simulated unhandled paper anomaly", results[0]["reasons"][0])
+            self.assertIn(results[1]["status"], ("accepted", "flagged"))
+            self.assertTrue(any(f["native_id"] == "2611.10001" for f in mock_dlq.failures))
+            self.assertTrue(storage.summary_csv.exists())
+
+    def test_ingestion_skips_pre_gate_failing_abstract_and_rejected_registry(self) -> None:
+        class _MixedQualityApi(ArxivApiPort):
+            def ping(self) -> tuple[bool, str]:
+                return True, "ok"
+
+            def discover_by_category(
+                self, category: str, max_results: int, start: int = 0
+            ) -> list[PaperMetadata]:
+                return [
+                    PaperMetadata(
+                        arxiv_id="2611.80001v1",
+                        title="Already Rejected",
+                        abstract="This valid academic abstract would otherwise pass token count and density checks easily " * 5,
+                        authors=["A"],
+                        primary_category=category,
+                        document_url="https://arxiv.org/pdf/2611.80001v1.pdf",
+                    ),
+                    PaperMetadata(
+                        arxiv_id="2611.80002v1",
+                        title="Bad Abstract",
+                        abstract="Short abstract.",
+                        authors=["B"],
+                        primary_category=category,
+                        document_url="https://arxiv.org/pdf/2611.80002v1.pdf",
+                    ),
+                    PaperMetadata(
+                        arxiv_id="2611.80003v1",
+                        title="Good Abstract",
+                        abstract=(
+                            "This paper studies distributed neural representation learning for scientific "
+                            "document retrieval across scalable architectures with empirical benchmarks "
+                            "evaluating multi-vector fusion, semantic chunking, and dense cosine metrics."
+                        )
+                        * 2,
+                        authors=["C"],
+                        primary_category=category,
+                        document_url="https://arxiv.org/pdf/2611.80003v1.pdf",
+                    ),
+                ]
+
+        rejected = NullRejectedPaperRegistry()
+        rejected.mark_rejected("2611.80001v1", "PREVIOUSLY_REJECTED")
+        station = ArxivPaperIngestionStation(
+            api=_MixedQualityApi(),
+            downloader=MockDownloader(),
+            repo=MockRepo(),
+            categories=["cs.AI"],
+            limit=5,
+            rejected_registry=rejected,
+            abstract_quality_gate=PaperTextQualityGateEvaluator(min_tokens=20, min_density=0.75),
+        )
+        discovered = station.discover(save=False)
+        self.assertEqual([p.arxiv_id for p in discovered], ["2611.80003v1"])
+        self.assertTrue(rejected.is_rejected("2611.80002v1"))
+
+    def test_structuring_quarantine_burns_raw_and_skips_parquet(self) -> None:
+        mock_blob = MockBlobStorage()
+        mock_lake = MockParquetLake()
+        mock_blob.put_blob("raw-arxiv-pdfs", "raw/2611.80009.pdf", b"%PDF-1.4\n")
+        station = ArxivPaperStructuringStation(
+            repo=MockRepo(),
+            extractor=MockExtractor(should_fail=False),
+            producer=MockProducer(),
+            blob_storage=mock_blob,
+            parquet_lake=mock_lake,
+            parquet_serializer=PyArrowHierarchicalParquetSerializer(),
+            min_total_chars=999_999,
+            burn_raw_after_structuring=False,
+        )
+        entry = IngestRecord(
+            native_id="2611.80009",
+            document_url="https://arxiv.org/pdf/2611.80009.pdf",
+            bytes_size=1024,
+        )
+        meta = PaperMetadata(
+            arxiv_id="2611.80009",
+            title="Quarantined Paper",
+            abstract="Valid abstract discussing neural architectures and benchmarks in depth. " * 3,
+            authors=["A"],
+            primary_category="cs.AI",
+        )
+        res = station.process_one(entry, meta)
+        self.assertEqual(res["status"], "quarantined")
+        self.assertFalse(mock_blob.blob_exists("raw-arxiv-pdfs", "raw/2611.80009.pdf"))
+        self.assertFalse(mock_lake.parquet_exists("arxiv-parquet-lake", "category=cs.AI/2611.80009.parquet"))
 
 
 if __name__ == "__main__":

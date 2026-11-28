@@ -8,7 +8,11 @@ from typing import Any, Protocol
 class PaperLakeReaderPort(Protocol):
     """Port for streaming or reading structured documents from a data lake or storage."""
 
-    def read_paper_records(self, limit: int | None = None) -> list[dict[str, Any]]:
+    def read_paper_records(
+        self,
+        limit: int | None = None,
+        skip_arxiv_ids: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
         """Read structured paper records from the data lake source."""
         ...
 
@@ -16,5 +20,9 @@ class PaperLakeReaderPort(Protocol):
 class NullPaperLakeReader(PaperLakeReaderPort):
     """No-op paper lake reader."""
 
-    def read_paper_records(self, limit: int | None = None) -> list[dict[str, Any]]:
+    def read_paper_records(
+        self,
+        limit: int | None = None,
+        skip_arxiv_ids: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
         return []

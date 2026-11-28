@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Sequence
+
+logger = logging.getLogger(__name__)
 
 from src.application.DTO.search.MultiVectorSearchRequestDTO import (
     MultiVectorSearchRequestDTO,
@@ -44,6 +47,7 @@ class MultiVectorSearchHandler:
         quota_policy: SearchCandidateQuotaPolicy,
         text_builder: PaperRepresentativeTextBuilder,
         validator: MultiVectorSearchValidator | None = None,
+        min_similarity_score: float = 0.50,
     ) -> None:
         self._embedding_port = embedding_port
         self._retriever_port = retriever_port
@@ -52,6 +56,7 @@ class MultiVectorSearchHandler:
         self._quota_policy = quota_policy
         self._text_builder = text_builder
         self._validator = validator or MultiVectorSearchValidator()
+        self._min_similarity_score = min_similarity_score
 
     def handle(self, request: MultiVectorSearchRequestDTO) -> MultiVectorSearchResponseDTO:
         """Execute the multi-vector search workflow and return response DTO."""
@@ -118,60 +123,86 @@ class MultiVectorSearchHandler:
         for cand in candidates:
             cand.representative_text = self._text_builder.build_representative_text(cand)
 
-        # 9. Cross-Encoder Reranking (or overload bypass)
+        # 9. Cross-Encoder Scoring (falls back cleanly to dense+sparse RRF on failure)
         t0 = time.perf_counter()
-        if not quota.bypass_cross_encoder and candidates:
-            texts = [c.representative_text for c in candidates]
-            scores = self._cross_encoder_port.score_pairs(clean_query, texts)
-            for cand, score in zip(candidates, scores):
-                cand.cross_encoder_score = float(score)
-
-            # Sort descending by Cross-Encoder score
-            reranked = sorted(candidates, key=lambda c: c.cross_encoder_score, reverse=True)
-        else:
-            # Overload fallback: sort by dense RRF score + sparse contribution
-            reranked = sorted(
-                candidates,
-                key=lambda c: (c.dense_rrf_score + 0.1 * (1.0 / (c.sparse_rank or 999))),
-                reverse=True,
-            )
+        cross_encoder_bypassed = quota.bypass_cross_encoder
+        if not cross_encoder_bypassed and candidates:
+            try:
+                texts = [c.representative_text for c in candidates]
+                scores = self._cross_encoder_port.score_pairs(clean_query, texts)
+                for cand, score in zip(candidates, scores):
+                    cand.cross_encoder_score = float(score)
+            except Exception as ce_exc:
+                logger.warning(
+                    "Cross-Encoder unavailable (%s); continuing with dense/RRF scoring.",
+                    ce_exc,
+                )
+                cross_encoder_bypassed = True
         timings["cross_encoder_ms"] = (time.perf_counter() - t0) * 1000.0
 
-        # Assign 1-based final ranks
-        for rank, cand in enumerate(reranked, start=1):
+        # 10. Compute similarity score, enforce strict > 50% threshold, and sort DESC
+        scored_candidates: list[tuple[MultiVectorSearchCandidate, float]] = []
+        for c in candidates:
+            distances = [
+                d
+                for d in (c.dense_abstract_distance, c.dense_method_distance)
+                if d is not None
+            ]
+            if not distances:
+                continue
+            similarity_score = round(max(0.0, min(1.0, 1.0 - min(distances))), 4)
+            if similarity_score > self._min_similarity_score:
+                scored_candidates.append((c, similarity_score))
+
+        scored_candidates.sort(
+            key=lambda pair: (
+                pair[1],
+                pair[0].cross_encoder_score,
+                pair[0].dense_rrf_score,
+            ),
+            reverse=True,
+        )
+
+        # Assign 1-based final ranks monotonically matching descending similarity
+        for rank, (cand, _sim) in enumerate(scored_candidates, start=1):
             cand.final_rank = rank
 
         timings["total_ms"] = (time.perf_counter() - total_start) * 1000.0
 
-        # 10. Map top-K to Response DTO
-        top_k = min(request.top_k, len(reranked))
-        result_items = [
-            PaperSearchResultItemDTO(
-                arxiv_id=c.arxiv_id,
-                title=c.title,
-                primary_category=c.primary_category,
-                abstract_snippet=(
-                    c.abstract_text[:280] + "..."
-                    if len(c.abstract_text) > 280
-                    else c.abstract_text
-                ),
-                dense_abstract_rank=c.dense_abstract_rank,
-                dense_method_rank=c.dense_method_rank,
-                dense_rrf_score=c.dense_rrf_score,
-                sparse_rank=c.sparse_rank,
-                sparse_score=c.sparse_score,
-                cross_encoder_score=c.cross_encoder_score,
-                final_rank=c.final_rank,
+        # 11. Map top-K to Response DTO
+        top_k = min(request.top_k, len(scored_candidates))
+        result_items = []
+        for c, similarity_score in scored_candidates[:top_k]:
+            result_items.append(
+                PaperSearchResultItemDTO(
+                    arxiv_id=c.arxiv_id,
+                    title=c.title,
+                    primary_category=c.primary_category,
+                    abstract_snippet=(
+                        c.abstract_text[:280] + "..."
+                        if len(c.abstract_text) > 280
+                        else c.abstract_text
+                    ),
+                    abstract_text=c.abstract_text,
+                    chunk_count=c.chunk_count,
+                    similarity_score=similarity_score,
+                    ingested_at_utc=c.ingested_at_utc,
+                    dense_abstract_rank=c.dense_abstract_rank,
+                    dense_method_rank=c.dense_method_rank,
+                    dense_rrf_score=c.dense_rrf_score,
+                    sparse_rank=c.sparse_rank,
+                    sparse_score=c.sparse_score,
+                    cross_encoder_score=c.cross_encoder_score,
+                    final_rank=c.final_rank,
+                )
             )
-            for c in reranked[:top_k]
-        ]
 
         return MultiVectorSearchResponseDTO(
             query=clean_query,
             top_k=top_k,
             quota_tier=quota.tier,
             candidates_evaluated=len(candidates),
-            cross_encoder_bypassed=quota.bypass_cross_encoder,
+            cross_encoder_bypassed=cross_encoder_bypassed,
             timings_ms={k: round(v, 2) for k, v in timings.items()},
             results=result_items,
         )

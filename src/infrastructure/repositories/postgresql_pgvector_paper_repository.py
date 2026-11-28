@@ -132,6 +132,16 @@ class PostgresqlPgvectorPaperRepository(
         finally:
             conn.close()
 
+    def list_existing_arxiv_ids(self) -> set[str]:
+        """Return all arXiv IDs currently stored in arxiv_paper_embeddings."""
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT arxiv_id FROM arxiv_paper_embeddings;")
+                return {str(row[0]) for row in cur.fetchall() if row and row[0]}
+        finally:
+            conn.close()
+
     def paper_vector_exists(self, arxiv_id: str) -> bool:
         """Check if an embedding record already exists for the given paper."""
         conn = self._get_connection()
@@ -285,7 +295,9 @@ class PostgresqlPgvectorPaperRepository(
                     """
                     SELECT arxiv_id, title, primary_category, 
                            COALESCE(abstract_text, '') AS abstract_text,
-                           (abstract_vector <=> %s) AS distance
+                           (abstract_vector <=> %s) AS distance,
+                           chunk_count,
+                           created_at::text
                     FROM arxiv_paper_embeddings
                     ORDER BY abstract_vector <=> %s
                     LIMIT %s;
@@ -300,6 +312,8 @@ class PostgresqlPgvectorPaperRepository(
                         primary_category=r[2],
                         abstract_text=r[3],
                         dense_abstract_distance=float(r[4]),
+                        chunk_count=int(r[5] or 0),
+                        ingested_at_utc=r[6],
                     )
                     for r in rows
                 ]
@@ -318,13 +332,16 @@ class PostgresqlPgvectorPaperRepository(
                     """
                     SELECT arxiv_id, title, primary_category, 
                            COALESCE(abstract_text, '') AS abstract_text,
-                           (method_vector <=> %s) AS distance
+                           (method_vector <=> %s) AS distance,
+                           chunk_count,
+                           created_at::text
                     FROM arxiv_paper_embeddings
                     WHERE method_vector IS NOT NULL
+                      AND (method_vector <=> %s) < 1.0
                     ORDER BY method_vector <=> %s
                     LIMIT %s;
                     """,
-                    (vec_str, vec_str, limit),
+                    (vec_str, vec_str, vec_str, limit),
                 )
                 rows = cur.fetchall()
                 return [
@@ -334,6 +351,8 @@ class PostgresqlPgvectorPaperRepository(
                         primary_category=r[2],
                         abstract_text=r[3],
                         dense_method_distance=float(r[4]),
+                        chunk_count=int(r[5] or 0),
+                        ingested_at_utc=r[6],
                     )
                     for r in rows
                 ]
@@ -354,7 +373,9 @@ class PostgresqlPgvectorPaperRepository(
                            ts_rank_cd(
                                to_tsvector('english', title || ' ' || COALESCE(abstract_text, '')), 
                                plainto_tsquery('english', %s)
-                           ) AS rank_score
+                           ) AS rank_score,
+                           chunk_count,
+                           created_at::text
                     FROM arxiv_paper_embeddings
                     WHERE to_tsvector('english', title || ' ' || COALESCE(abstract_text, '')) @@ plainto_tsquery('english', %s)
                     ORDER BY rank_score DESC
@@ -370,6 +391,8 @@ class PostgresqlPgvectorPaperRepository(
                         primary_category=r[2],
                         abstract_text=r[3],
                         sparse_score=float(r[4]),
+                        chunk_count=int(r[5] or 0),
+                        ingested_at_utc=r[6],
                     )
                     for r in rows
                 ]

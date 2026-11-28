@@ -64,11 +64,18 @@ class PyArrowHierarchicalParquetSerializer(HierarchicalPaperParquetSerializerPor
             if not isinstance(sec, dict):
                 continue
             text_val = str(sec.get("text") or sec.get("knowledge") or "")
+            role_obj = sec.get("section_role")
+            if isinstance(role_obj, dict):
+                resolved_role = str(role_obj.get("canonical_role") or "unknown")
+            elif isinstance(role_obj, str) and role_obj:
+                resolved_role = role_obj
+            else:
+                resolved_role = str(sec.get("imrad_role", "unknown") or "unknown")
             flattened.append(
                 {
                     "heading": str(sec.get("heading", "") or ""),
                     "level": int(sec.get("level", 1) or 1),
-                    "imrad_role": str(sec.get("imrad_role", "unknown") or "unknown"),
+                    "imrad_role": resolved_role,
                     "char_count": int(sec.get("char_count", len(text_val)) or len(text_val)),
                     "content_sha1": str(sec.get("content_sha1", "") or ""),
                     "text": text_val,
@@ -102,9 +109,23 @@ class PyArrowHierarchicalParquetSerializer(HierarchicalPaperParquetSerializerPor
         body = document.get("body", []) or []
         flattened_sections = self._flatten_sections(body)
 
+        raw_doc_id = str(document.get("doc_id") or document.get("document_id") or "")
+        parsed_id = (
+            raw_doc_id[len("arxiv_"):]
+            if raw_doc_id.startswith("arxiv_")
+            else raw_doc_id.replace("arxiv:", "")
+        )
+        resolved_arxiv_id = str(
+            document.get("native_id")
+            or document.get("arxiv_id")
+            or front_matter.get("arxiv_id")
+            or parsed_id
+            or ""
+        )
+
         record_data = {
-            "arxiv_id": [str(document.get("native_id", "") or front_matter.get("arxiv_id", "") or "")],
-            "document_id": [str(document.get("document_id", "") or "")],
+            "arxiv_id": [resolved_arxiv_id],
+            "document_id": [str(document.get("document_id") or raw_doc_id or resolved_arxiv_id)],
             "schema_version": [str(document.get("schema_version", "0.3.2") or "0.3.2")],
             "title": [str(front_matter.get("title", "") or "")],
             "abstract": [abstract_text],

@@ -31,11 +31,12 @@ def build_parser() -> argparse.ArgumentParser:
             "  Adjust parameters in configs/vectorization_orchestration_config.py or .env:\n"
             "    VECTORIZATION_LOCAL_BENCHMARK=true   (read from data/arxiv_processing)\n"
             "    VECTORIZATION_OUTPUT_MODE=console     (print Rich vector tables)\n"
-            "    SPECTER_ADAPTER_MODE=in_process      (or 'mock' / 'udp_daemon')\n"
+            "    SPECTER_ADAPTER_MODE=in_process      (or 'tcp_daemon' / 'mock')\n"
             "    PGVECTOR_ENABLED=true                (persist to PostgreSQL)\n\n"
             "Examples:\n"
             "  python scripts/run_vectorization.py\n"
             "  python scripts/run_vectorization.py --limit 5\n"
+            "  python scripts/run_vectorization.py --local-specter --reembed --limit 0\n"
             "  python scripts/run_vectorization.py --help\n"
         ),
     )
@@ -44,7 +45,17 @@ def build_parser() -> argparse.ArgumentParser:
         "-l",
         type=int,
         default=None,
-        help="Optional override for maximum number of papers to vectorize.",
+        help="Optional override for maximum papers to vectorize (0 = unlimited).",
+    )
+    parser.add_argument(
+        "--local-specter",
+        action="store_true",
+        help="Run SPECTER2 locally in-process for this invocation without altering .env.",
+    )
+    parser.add_argument(
+        "--reembed",
+        action="store_true",
+        help="Force re-embedding even if papers already exist in PostgreSQL pgvector.",
     )
     return parser
 
@@ -63,18 +74,24 @@ def main() -> int:
         )
     )
 
+    from dataclasses import replace
+
     container = PipelineDependencyInjectionContainer()
     if args.limit is not None:
-        # Override limit
-        from dataclasses import replace
+        resolved_limit = None if args.limit <= 0 else args.limit
         container.vectorization_config = replace(
-            container.vectorization_config, limit_papers=args.limit
+            container.vectorization_config, limit_papers=resolved_limit
+        )
+    if args.local_specter:
+        container.specter_config = replace(
+            container.specter_config, adapter_mode="in_process"
         )
 
     use_case = container.build_vectorization_use_case(
         on_progress=lambda current, total, aid: console.print(
             f"[dim]Vectorizing [{current}/{total}]: arXiv:{aid}[/dim]"
-        )
+        ),
+        force_reembed=bool(args.reembed),
     )
 
     start_time = time.perf_counter()

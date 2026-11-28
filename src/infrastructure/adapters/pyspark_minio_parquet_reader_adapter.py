@@ -25,8 +25,12 @@ class PySparkMinioParquetReaderAdapter(PaperLakeReaderPort):
         self._lake_bucket = lake_bucket
         self._secure = secure
 
-    def read_paper_records(self, limit: int | None = None) -> list[dict[str, Any]]:
-        """Read Parquet documents from the MinIO parquet lake bucket."""
+    def read_paper_records(
+        self,
+        limit: int | None = None,
+        skip_arxiv_ids: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Read Parquet documents from MinIO, skipping already-embedded arXiv IDs when given."""
         try:
             from minio import Minio
             import pyarrow.parquet as pq
@@ -46,9 +50,15 @@ class PySparkMinioParquetReaderAdapter(PaperLakeReaderPort):
 
             objects = client.list_objects(self._lake_bucket, recursive=True)
             records: list[dict[str, Any]] = []
+            skip_set = skip_arxiv_ids or set()
 
             for obj in objects:
                 if not obj.object_name.endswith(".parquet"):
+                    continue
+                inferred_id = obj.object_name.rsplit("/", 1)[-1]
+                if inferred_id.endswith(".parquet"):
+                    inferred_id = inferred_id[: -len(".parquet")]
+                if inferred_id in skip_set:
                     continue
                 resp = client.get_object(self._lake_bucket, obj.object_name)
                 try:
@@ -56,6 +66,9 @@ class PySparkMinioParquetReaderAdapter(PaperLakeReaderPort):
                     table = pq.read_table(io.BytesIO(parquet_bytes))
                     dict_data = table.to_pydict()
                     first_row = {k: v[0] for k, v in dict_data.items()}
+                    if not first_row.get("arxiv_id"):
+                        first_row["arxiv_id"] = inferred_id
+                    first_row["_lake_object_key"] = obj.object_name
                     records.append(first_row)
                     if limit and len(records) >= limit:
                         break

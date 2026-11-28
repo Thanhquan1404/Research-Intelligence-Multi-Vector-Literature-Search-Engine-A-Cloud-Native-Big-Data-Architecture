@@ -19,6 +19,7 @@ class ArxivApiPort(Protocol):
         self,
         category: str,
         max_results: int,
+        start: int = 0,
     ) -> list[PaperMetadata]:
         """Discover recent arXiv papers in category sorted by submission date."""
         ...

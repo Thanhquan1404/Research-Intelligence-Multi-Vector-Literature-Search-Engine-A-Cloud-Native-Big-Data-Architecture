@@ -31,6 +31,10 @@ from src.domain.ports.pipeline_telemetry_event_emitter_port import (
     EventEmitterPort,
     NullEventEmitter,
 )
+from src.domain.ports.rejected_paper_registry_port import (
+    NullRejectedPaperRegistry,
+    RejectedPaperRegistryPort,
+)
 from src.domain.ports.streaming_event_producer_port import (
     NullStreamingEventProducer,
     StreamingEventProducerPort,
@@ -83,6 +87,8 @@ class ArxivPaperStructuringStation:
         parquet_lake_bucket: str = "arxiv-parquet-lake",
         json_extracted_topic: str = "json-extracted",
         allow_overwrite_existing: bool = False,
+        burn_raw_after_structuring: bool = True,
+        rejected_registry: RejectedPaperRegistryPort | None = None,
     ) -> None:
         self._repo = repo
         self._extractor = extractor
@@ -104,6 +110,8 @@ class ArxivPaperStructuringStation:
         self._parquet_lake_bucket = parquet_lake_bucket
         self._json_extracted_topic = json_extracted_topic
         self._allow_overwrite_existing = allow_overwrite_existing
+        self._burn_raw_after_structuring = burn_raw_after_structuring
+        self._rejected_registry = rejected_registry or NullRejectedPaperRegistry()
 
     @property
     def station_name(self) -> str:
@@ -199,7 +207,8 @@ class ArxivPaperStructuringStation:
             not self._allow_overwrite_existing
             and self._parquet_lake.parquet_exists(self._parquet_lake_bucket, parquet_key)
         ):
-            self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
+            if self._burn_raw_after_structuring:
+                self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
             result["status"] = "cached"
             result["reasons"] = ["ALREADY_EXISTS_IN_DATA_LAKE_SKIPPED"]
             return result
@@ -371,6 +380,34 @@ class ArxivPaperStructuringStation:
         )
         self._repo.save_paper_output(aid, doc, gate)
 
+        if gate.status == "quarantined":
+            self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
+            self._parquet_lake.delete_parquet(self._parquet_lake_bucket, parquet_key)
+            self._rejected_registry.mark_rejected(
+                aid, "; ".join(gate.validation_reasons) or "STRUCTURING_QUARANTINED"
+            )
+            metrics = gate.metrics
+            result.update(
+                {
+                    "title": title_final,
+                    "status": gate.status,
+                    "reasons": gate.validation_reasons,
+                    "n_sections": metrics.get("body_sections", 0),
+                    "total_chars": metrics.get("total_chars", 0),
+                    "sections_by_group": metrics.get("sections_by_group", {}),
+                    "imrad_compliant": metrics.get("imrad_compliant", False),
+                    "post_filtered": {"abstract": n_abs, "garbage": n_garb},
+                }
+            )
+            self._emitter.emit(
+                "paper.completed",
+                doc_id=doc_id,
+                status=gate.status,
+                reasons=gate.validation_reasons,
+                duration_s=round(time.monotonic() - started, 3),
+            )
+            return result
+
         # Convert to Parquet and persist to MinIO Data Lake
         if self._parquet_serializer is not None:
             try:
@@ -379,16 +416,19 @@ class ArxivPaperStructuringStation:
                     self._parquet_lake_bucket, parquet_key, parquet_bytes
                 )
             except Exception as p_exc:
+                self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
                 self._dlq.route_failure(
                     native_id=aid,
                     stage="parquet_serialization",
                     error_type=type(p_exc).__name__,
                     error_message=str(p_exc),
                     failed_payload={"native_id": aid, "title": title_final},
+                    raw_pdf_burned=True,
                 )
 
-        # 🔥 DROP-AND-BURN: Instant deletion of raw PDF from MinIO
-        self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
+        # 🔥 Optional DROP-AND-BURN: Delete raw PDF only when MINIO_BURN_RAW_AFTER_STRUCTURING=true
+        if self._burn_raw_after_structuring:
+            self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
 
         metrics = gate.metrics
         result.update(
@@ -442,11 +482,34 @@ class ArxivPaperStructuringStation:
         try:
             total = len(entries)
             for idx, (entry, fallback_title) in enumerate(entries, start=1):
-                res = self.process_one(
-                    entry,
-                    meta_map.get(entry.native_id),
-                    fallback_title=fallback_title,
-                )
+                try:
+                    res = self.process_one(
+                        entry,
+                        meta_map.get(entry.native_id),
+                        fallback_title=fallback_title,
+                    )
+                except Exception as exc:
+                    err_reason = f"UNHANDLED_PAPER_ERROR: {type(exc).__name__}: {exc}"
+                    self._blob_storage.burn_blob(
+                        self._raw_staging_bucket, f"raw/{entry.native_id}.pdf"
+                    )
+                    self._rejected_registry.mark_rejected(entry.native_id, err_reason)
+                    self._dlq.route_failure(
+                        native_id=entry.native_id,
+                        stage="structuring",
+                        error_type=type(exc).__name__,
+                        error_message=str(exc),
+                        failed_payload={"native_id": entry.native_id, "title": fallback_title},
+                        traceback_str=traceback.format_exc(limit=2),
+                        raw_pdf_burned=True,
+                    )
+                    res = {
+                        "doc_id": f"arxiv_{entry.native_id}",
+                        "arxiv_id": entry.native_id,
+                        "title": fallback_title,
+                        "status": "quarantined",
+                        "reasons": [err_reason],
+                    }
                 results.append(res)
                 if on_progress is not None:
                     on_progress(idx, total, res)

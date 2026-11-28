@@ -25,7 +25,7 @@ class SentenceTransformersCrossEncoderAdapter(CrossEncoderRerankerPort):
         model_name: str = "cross-encoder/ms-marco-MiniLM-L6-v2",
         device: str = "auto",
         batch_size: int = 32,
-        fallback_to_mock: bool = True,
+        fallback_to_mock: bool = False,
     ) -> None:
         self._model_name = model_name
         self._device = self._resolve_device(device)
