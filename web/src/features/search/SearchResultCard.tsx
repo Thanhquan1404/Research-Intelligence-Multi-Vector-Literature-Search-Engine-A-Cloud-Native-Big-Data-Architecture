@@ -35,7 +35,7 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
           </span>
         </div>
 
-        <span
+        {/* <span
           className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
             item.similarityScore !== null
               ? 'bg-accent-green/15 text-accent-green border-accent-green/30'
@@ -43,7 +43,7 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
           }`}
         >
           {matchBadge}
-        </span>
+        </span> */}
       </div>
 
       {/* Title */}
@@ -73,14 +73,14 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
             </strong>
           </span>
 
-          <span>
+          {/* <span>
             Sparse:{' '}
             <strong className="text-text-primary">
               {item.sparseRank !== null ? `#${item.sparseRank}` : '—'}
             </strong>
-          </span>
+          </span> */}
 
-          <span className="flex items-center gap-1">
+          {/* <span className="flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-accent-purple" />
             RRF: <strong className="text-text-primary tabular-nums">{item.denseRrfScore.toFixed(4)}</strong>
           </span>
@@ -92,18 +92,18 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
           <span className="flex items-center gap-1">
             <Database className="w-3.5 h-3.5 text-accent-teal" />
             <strong className="text-text-primary tabular-nums">{item.chunkCount}</strong> chunks
-          </span>
+          </span> */}
         </div>
 
         <a
-          href={`https://arxiv.org/pdf/${item.arxivId}.pdf`}
+          href={`/api/v1/search/papers/${encodeURIComponent(item.arxivId)}/pdf`}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-accent-blue/20 border border-border-subtle hover:border-accent-blue/40 text-text-primary text-[11px] font-semibold transition-colors"
         >
           <ExternalLink className="w-3 h-3 text-accent-blue" />
-          <span>arXiv PDF</span>
+          <span>MinIO PDF</span>
         </a>
       </div>
     </div>

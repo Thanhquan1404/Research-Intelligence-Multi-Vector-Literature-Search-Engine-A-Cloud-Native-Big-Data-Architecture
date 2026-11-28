@@ -78,6 +78,7 @@ class ArxivApiClient:
         self,
         category: str,
         max_results: int,
+        start: int = 0,
     ) -> list[PaperMetadata]:
         """Query recent papers for category sorted by descending submission date."""
         try:
@@ -85,6 +86,7 @@ class ArxivApiClient:
                 self._api_url,
                 params={
                     "search_query": f"cat:{category}",
+                    "start": max(0, int(start)),
                     "max_results": max_results,
                     "sortBy": "submittedDate",
                     "sortOrder": "descending",

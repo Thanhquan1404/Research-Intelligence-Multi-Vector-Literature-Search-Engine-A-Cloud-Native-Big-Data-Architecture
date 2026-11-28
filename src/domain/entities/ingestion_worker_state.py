@@ -111,7 +111,7 @@ class IngestionWorkerSettings:
         )
         return cls(
             loop_interval_seconds=int(data.get("loop_interval_seconds", 3600)),
-            paper_limit=int(data.get("paper_limit", 25)),
+            paper_limit=min(50, max(1, int(data.get("paper_limit", 25)))),
             categories=categories or ["cs.AI", "cs.LG", "cs.CL"],
             force_download=bool(data.get("force_download", False)),
             run_vectorization=bool(data.get("run_vectorization", True)),

@@ -83,6 +83,7 @@ class ArxivPaperStructuringStation:
         parquet_lake_bucket: str = "arxiv-parquet-lake",
         json_extracted_topic: str = "json-extracted",
         allow_overwrite_existing: bool = False,
+        burn_raw_after_structuring: bool = True,
     ) -> None:
         self._repo = repo
         self._extractor = extractor
@@ -104,6 +105,7 @@ class ArxivPaperStructuringStation:
         self._parquet_lake_bucket = parquet_lake_bucket
         self._json_extracted_topic = json_extracted_topic
         self._allow_overwrite_existing = allow_overwrite_existing
+        self._burn_raw_after_structuring = burn_raw_after_structuring
 
     @property
     def station_name(self) -> str:
@@ -199,7 +201,8 @@ class ArxivPaperStructuringStation:
             not self._allow_overwrite_existing
             and self._parquet_lake.parquet_exists(self._parquet_lake_bucket, parquet_key)
         ):
-            self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
+            if self._burn_raw_after_structuring:
+                self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
             result["status"] = "cached"
             result["reasons"] = ["ALREADY_EXISTS_IN_DATA_LAKE_SKIPPED"]
             return result
@@ -387,8 +390,9 @@ class ArxivPaperStructuringStation:
                     failed_payload={"native_id": aid, "title": title_final},
                 )
 
-        # 🔥 DROP-AND-BURN: Instant deletion of raw PDF from MinIO
-        self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
+        # 🔥 Optional DROP-AND-BURN: Delete raw PDF only when MINIO_BURN_RAW_AFTER_STRUCTURING=true
+        if self._burn_raw_after_structuring:
+            self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
 
         metrics = gate.metrics
         result.update(
@@ -442,11 +446,29 @@ class ArxivPaperStructuringStation:
         try:
             total = len(entries)
             for idx, (entry, fallback_title) in enumerate(entries, start=1):
-                res = self.process_one(
-                    entry,
-                    meta_map.get(entry.native_id),
-                    fallback_title=fallback_title,
-                )
+                try:
+                    res = self.process_one(
+                        entry,
+                        meta_map.get(entry.native_id),
+                        fallback_title=fallback_title,
+                    )
+                except Exception as exc:
+                    err_reason = f"UNHANDLED_PAPER_ERROR: {type(exc).__name__}: {exc}"
+                    self._dlq.route_failure(
+                        native_id=entry.native_id,
+                        stage="structuring",
+                        error_type=type(exc).__name__,
+                        error_message=str(exc),
+                        failed_payload={"native_id": entry.native_id, "title": fallback_title},
+                        traceback_str=traceback.format_exc(limit=2),
+                    )
+                    res = {
+                        "doc_id": f"arxiv_{entry.native_id}",
+                        "arxiv_id": entry.native_id,
+                        "title": fallback_title,
+                        "status": "quarantined",
+                        "reasons": [err_reason],
+                    }
                 results.append(res)
                 if on_progress is not None:
                     on_progress(idx, total, res)

@@ -172,9 +172,17 @@ class FilesystemDocumentRepository:
 
         csv_path = self._paths.summary_csv
         if rows:
-            keys = list(rows[0].keys())
+            keys: list[str] = []
+            seen_keys: set[str] = set()
+            for row in rows:
+                for k in row.keys():
+                    if k not in seen_keys:
+                        seen_keys.add(k)
+                        keys.append(k)
             with csv_path.open("w", newline="", encoding="utf-8") as fh:
-                writer = csv.DictWriter(fh, fieldnames=keys)
+                writer = csv.DictWriter(
+                    fh, fieldnames=keys, extrasaction="ignore", restval=""
+                )
                 writer.writeheader()
                 writer.writerows(rows)
         else:

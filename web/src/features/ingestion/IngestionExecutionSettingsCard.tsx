@@ -165,7 +165,7 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
               <FileText className="w-4 h-4 text-accent-teal flex-shrink-0" />
               <div>
                 <div className="text-xs font-semibold text-text-primary">Papers / Cycle</div>
-                <div className="text-[10px] text-text-muted">Polite fetch limit (1–200)</div>
+                <div className="text-[10px] text-text-muted">Polite fetch limit (1–50)</div>
               </div>
             </div>
             <div className="flex items-center gap-1 bg-surface-elevated border border-border-subtle rounded-md p-0.5">
@@ -186,9 +186,9 @@ export const IngestionExecutionSettingsCard: React.FC<IngestionExecutionSettings
               </span>
               <button
                 type="button"
-                disabled={isOffline || !settings || paperLimit >= 200}
+                disabled={isOffline || !settings || paperLimit >= 50}
                 onClick={() => {
-                  setPaperLimit((p) => Math.min(200, p + 5));
+                  setPaperLimit((p) => Math.min(50, p + 5));
                   setIsDirty(true);
                   setIsSaved(false);
                 }}

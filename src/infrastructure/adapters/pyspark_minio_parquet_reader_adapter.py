@@ -56,6 +56,11 @@ class PySparkMinioParquetReaderAdapter(PaperLakeReaderPort):
                     table = pq.read_table(io.BytesIO(parquet_bytes))
                     dict_data = table.to_pydict()
                     first_row = {k: v[0] for k, v in dict_data.items()}
+                    if not first_row.get("arxiv_id"):
+                        inferred_id = obj.object_name.rsplit("/", 1)[-1]
+                        if inferred_id.endswith(".parquet"):
+                            inferred_id = inferred_id[: -len(".parquet")]
+                        first_row["arxiv_id"] = inferred_id
                     records.append(first_row)
                     if limit and len(records) >= limit:
                         break

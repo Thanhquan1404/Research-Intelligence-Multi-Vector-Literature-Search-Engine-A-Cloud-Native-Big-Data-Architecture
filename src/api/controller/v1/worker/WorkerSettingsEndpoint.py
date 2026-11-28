@@ -37,7 +37,7 @@ def _env_default_settings() -> IngestionWorkerSettings:
             60, int(os.getenv("INGESTION_WORKER_LOOP_INTERVAL_SECONDS", "3600"))
         ),
         paper_limit=max(
-            1, min(200, int(os.getenv("INGESTION_WORKER_PAPER_LIMIT", "25")))
+            1, min(50, int(os.getenv("INGESTION_WORKER_PAPER_LIMIT", "25")))
         ),
         categories=categories,
         force_download=os.getenv("INGESTION_WORKER_FORCE_DOWNLOAD", "false").lower()

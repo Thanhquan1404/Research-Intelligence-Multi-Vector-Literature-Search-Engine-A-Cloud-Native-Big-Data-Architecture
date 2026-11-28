@@ -320,6 +320,8 @@ class PipelineDependencyInjectionContainer:
             raw_staging_bucket=self.minio_config.raw_staging_bucket,
             max_raw_paper_size_bytes=self.pipeline_config.max_raw_paper_size_bytes,
             allow_overwrite_existing=self.pipeline_config.allow_overwrite_existing,
+            parquet_lake=self.get_parquet_data_lake(),
+            parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
         )
 
     def build_structuring_station(
@@ -348,6 +350,7 @@ class PipelineDependencyInjectionContainer:
             parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
             json_extracted_topic=self.kafka_config.json_extracted_topic,
             allow_overwrite_existing=self.pipeline_config.allow_overwrite_existing,
+            burn_raw_after_structuring=self.minio_config.burn_raw_after_structuring,
         )
 
     def build_audit_station(self) -> ArxivQualityAuditStation:
@@ -621,6 +624,8 @@ class PipelineDependencyInjectionContainer:
             raw_staging_bucket=self.minio_config.raw_staging_bucket,
             max_raw_paper_size_bytes=self.pipeline_config.max_raw_paper_size_bytes,
             allow_overwrite_existing=self.pipeline_config.allow_overwrite_existing,
+            parquet_lake=self.get_parquet_data_lake(),
+            parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
         )
         return RunArxivPipelineUseCase(
             health_station=self.build_health_station(),

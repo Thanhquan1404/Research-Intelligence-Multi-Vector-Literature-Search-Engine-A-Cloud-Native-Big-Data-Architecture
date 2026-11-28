@@ -8,5 +8,5 @@ from pydantic import BaseModel, Field
 class WorkerTriggerRequestDTO(BaseModel):
     """Optional per-trigger override parameters for an immediate ingestion cycle."""
 
-    paper_limit: int | None = Field(default=None, ge=1, le=200)
+    paper_limit: int | None = Field(default=None, ge=1, le=50)
     categories: list[str] | None = Field(default=None)

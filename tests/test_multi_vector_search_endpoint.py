@@ -4,8 +4,10 @@ import unittest
 
 from fastapi import HTTPException
 from src.api.controller.v1.search.MultiVectorSearchEndpoint import (
+    download_paper_pdf_from_minio_endpoint,
     search_multi_vector_endpoint,
 )
+from src.domain.ports.transient_blob_storage_port import NullTransientBlobStorage
 from src.application.DTO.search.MultiVectorSearchRequestDTO import (
     MultiVectorSearchRequestDTO,
 )
@@ -64,6 +66,24 @@ class TestMultiVectorSearchEndpoint(unittest.TestCase):
 
         self.assertEqual(exc_info.exception.status_code, 422)
         self.assertIn("cannot be empty or purely whitespace", exc_info.exception.detail)
+
+    def test_download_paper_pdf_from_minio_endpoint(self):
+        blob_store = NullTransientBlobStorage()
+        blob_store.put_blob("raw-arxiv-pdfs", "raw/2611.34762v1.pdf", b"%PDF-1.7 test")
+
+        resp = download_paper_pdf_from_minio_endpoint(
+            arxiv_id="2611.34762v1",
+            storage_ctx=(blob_store, "raw-arxiv-pdfs"),
+        )
+        self.assertEqual(resp.media_type, "application/pdf")
+        self.assertEqual(resp.body, b"%PDF-1.7 test")
+
+        with self.assertRaises(HTTPException) as not_found:
+            download_paper_pdf_from_minio_endpoint(
+                arxiv_id="9999.99999v1",
+                storage_ctx=(blob_store, "raw-arxiv-pdfs"),
+            )
+        self.assertEqual(not_found.exception.status_code, 404)
 
 
 if __name__ == "__main__":

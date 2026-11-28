@@ -9,6 +9,7 @@ import unittest
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from src.api.FastApiApplicationFactory import create_fastapi_app
 from src.api.controller.v1.worker.WorkerControlEndpoint import (
@@ -230,6 +231,24 @@ class IngestionWorkerNoMockGatewayTests(unittest.TestCase):
         self.assertEqual(reset.data.loop_interval_seconds, 3600)
         self.assertEqual(reset.data.paper_limit, 25)
         self.assertEqual(reset.data.config_source, "env")
+
+    def test_paper_limit_capped_at_50(self) -> None:
+        with self.assertRaises(ValidationError):
+            WorkerSettingsRequestDTO(
+                loop_interval_seconds=3600,
+                paper_limit=51,
+                categories=["cs.AI"],
+            )
+        with self.assertRaises(ValidationError):
+            WorkerTriggerRequestDTO(paper_limit=100)
+        ok_max = WorkerSettingsRequestDTO(
+            loop_interval_seconds=3600,
+            paper_limit=50,
+            categories=["cs.AI"],
+        )
+        self.assertEqual(ok_max.paper_limit, 50)
+        reloaded = IngestionWorkerSettings.from_dict({"paper_limit": 100})
+        self.assertEqual(reloaded.paper_limit, 50)
 
 
 if __name__ == "__main__":

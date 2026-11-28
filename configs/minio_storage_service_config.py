@@ -18,6 +18,7 @@ class MinioStorageServiceConfig:
     raw_staging_bucket: str = "raw-arxiv-pdfs"
     parquet_lake_bucket: str = "arxiv-parquet-lake"
     connect_timeout_seconds: float = 15.0
+    burn_raw_after_structuring: bool = True
 
     @classmethod
     def from_env(cls) -> MinioStorageServiceConfig:
@@ -43,4 +44,8 @@ class MinioStorageServiceConfig:
             raw_staging_bucket=os.getenv("MINIO_RAW_BUCKET", "raw-arxiv-pdfs"),
             parquet_lake_bucket=os.getenv("MINIO_LAKE_BUCKET", "arxiv-parquet-lake"),
             connect_timeout_seconds=float(os.getenv("MINIO_CONNECT_TIMEOUT", "15.0")),
+            burn_raw_after_structuring=os.getenv(
+                "MINIO_BURN_RAW_AFTER_STRUCTURING", "true"
+            ).lower()
+            in ("true", "1", "yes"),
         )

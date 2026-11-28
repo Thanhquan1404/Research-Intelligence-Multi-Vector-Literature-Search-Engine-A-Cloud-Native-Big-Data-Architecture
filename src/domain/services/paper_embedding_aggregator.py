@@ -34,6 +34,7 @@ class PaperEmbeddingAggregator:
         abstract_vector: Sequence[float],
         chunks: Sequence[PaperSemanticChunk],
         embedding_model: str = "allenai/specter2_base",
+        abstract_text: str | None = None,
     ) -> PaperVectorRecord:
         """Create an aggregated PaperVectorRecord with strictly validated unit vectors."""
         dim = len(abstract_vector) if abstract_vector else 768
@@ -77,6 +78,7 @@ class PaperEmbeddingAggregator:
             paper_vector=norm_paper,
             abstract_vector=list(norm_abstract),
             method_vector=list(norm_method) if norm_method is not None else None,
+            abstract_text=abstract_text,
             chunks=list(chunks),
             embedding_model=embedding_model,
         )

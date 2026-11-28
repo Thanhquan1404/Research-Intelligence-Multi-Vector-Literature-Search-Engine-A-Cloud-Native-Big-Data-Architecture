@@ -17,7 +17,7 @@ class WorkerSettingsValidator:
     MIN_INTERVAL_SECONDS = 60
     MAX_INTERVAL_SECONDS = 86400
     MIN_PAPER_LIMIT = 1
-    MAX_PAPER_LIMIT = 200
+    MAX_PAPER_LIMIT = 50
 
     def validate(self, request: WorkerSettingsRequestDTO) -> list[str]:
         """Return list of validation errors; empty list means valid."""

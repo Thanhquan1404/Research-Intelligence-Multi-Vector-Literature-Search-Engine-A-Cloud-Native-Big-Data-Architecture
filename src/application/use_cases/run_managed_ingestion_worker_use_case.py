@@ -135,7 +135,9 @@ class RunManagedIngestionWorkerUseCase:
                     items = downloaded_count
                 elif st_res.station_name == "structuring":
                     summary = details.get("summary", {})
-                    structured_count = int(summary.get("total_processed", summary.get("valid", 0)))
+                    structured_count = int(
+                        summary.get("total", summary.get("total_processed", summary.get("valid", 0)))
+                    )
                     items = structured_count
 
                 stations_log.append(

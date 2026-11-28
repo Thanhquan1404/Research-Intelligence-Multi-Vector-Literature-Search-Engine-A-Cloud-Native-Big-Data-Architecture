@@ -64,7 +64,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
           </div>
 
           {/* Multi-Vector Score & Rank Breakdown */}
-          <div className="space-y-2">
+          {/* <div className="space-y-2">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-accent-purple" />
               <span>Multi-Vector Retrieval &amp; Reranking Telemetry</span>
@@ -124,7 +124,7 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
                 </div>
               </div>
             </div>
-          </div>
+          </div> */}
         </div>
 
         {/* Modal Footer */}
@@ -145,13 +145,13 @@ export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
               <span>arXiv Abstract</span>
             </a>
             <a
-              href={`https://arxiv.org/pdf/${paper.arxivId}.pdf`}
+              href={`/api/v1/search/papers/${encodeURIComponent(paper.arxivId)}/pdf`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3.5 py-2 rounded-lg bg-accent-blue hover:bg-accent-blue/90 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Open PDF</span>
+              <span>Download PDF (MinIO)</span>
             </a>
           </div>
         </div>

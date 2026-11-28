@@ -226,6 +226,7 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
             primary_category=primary_category,
             abstract_vector=abstract_vector,
             chunks=chunks,
+            abstract_text=clean_abstract,
         )
         timings["vector_aggregation_ms"] = (time.perf_counter() - t3) * 1000.0
 

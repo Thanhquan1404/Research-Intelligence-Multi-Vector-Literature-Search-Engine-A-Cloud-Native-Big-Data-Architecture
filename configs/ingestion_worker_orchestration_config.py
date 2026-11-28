@@ -41,7 +41,7 @@ class IngestionWorkerOrchestrationConfig:
                 60, int(os.getenv("INGESTION_WORKER_LOOP_INTERVAL_SECONDS", "3600"))
             ),
             paper_limit=max(
-                1, min(200, int(os.getenv("INGESTION_WORKER_PAPER_LIMIT", "25")))
+                1, min(50, int(os.getenv("INGESTION_WORKER_PAPER_LIMIT", "25")))
             ),
             categories=_parse_categories(os.getenv("INGESTION_WORKER_CATEGORIES")),
             run_on_startup=os.getenv("INGESTION_WORKER_RUN_ON_STARTUP", "false").lower()

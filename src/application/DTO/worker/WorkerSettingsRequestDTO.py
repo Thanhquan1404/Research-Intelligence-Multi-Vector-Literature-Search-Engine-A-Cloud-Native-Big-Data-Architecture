@@ -17,8 +17,8 @@ class WorkerSettingsRequestDTO(BaseModel):
     paper_limit: int = Field(
         ...,
         ge=1,
-        le=200,
-        description="Maximum number of papers to fetch per cycle (1 to 200).",
+        le=50,
+        description="Maximum number of papers to fetch per cycle (1 to 50).",
     )
     categories: list[str] | None = Field(
         default=None,
