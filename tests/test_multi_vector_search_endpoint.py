@@ -43,11 +43,17 @@ class TestMultiVectorSearchEndpoint(unittest.TestCase):
     def test_endpoint_success(self):
         handler = _build_test_handler()
         request_dto = MultiVectorSearchRequestDTO(query="transformer architecture", top_k=2)
-        response_dto = search_multi_vector_endpoint(request_dto, handler=handler)
+        envelope = search_multi_vector_endpoint(request_dto, handler=handler)
 
-        self.assertEqual(response_dto.query, "transformer architecture")
-        self.assertEqual(response_dto.top_k, 2)
-        self.assertEqual(len(response_dto.results), 2)
+        self.assertEqual(envelope.status_code, 200)
+        self.assertTrue(envelope.success)
+        assert envelope.data is not None
+        self.assertEqual(envelope.data.query, "transformer architecture")
+        self.assertEqual(envelope.data.top_k, 2)
+        self.assertEqual(len(envelope.data.results), 2)
+        self.assertTrue(hasattr(envelope.data.results[0], "abstract_text"))
+        self.assertTrue(hasattr(envelope.data.results[0], "chunk_count"))
+        self.assertTrue(hasattr(envelope.data.results[0], "similarity_score"))
 
     def test_endpoint_validation_error_mapped_to_http_422(self):
         handler = _build_test_handler()

@@ -11,7 +11,16 @@ class PaperSearchResultItemDTO(BaseModel):
     arxiv_id: str = Field(description="Unique arXiv paper identifier")
     title: str = Field(description="Title of the research paper")
     primary_category: str = Field(default="cs.AI", description="Primary arXiv category")
-    abstract_snippet: str = Field(default="", description="Snippet or full text of the abstract")
+    abstract_snippet: str = Field(default="", description="280-char truncated abstract snippet")
+    abstract_text: str = Field(default="", description="Full abstract text stored in pgvector")
+    chunk_count: int = Field(default=0, description="Number of semantic chunks indexed for this paper")
+    similarity_score: float | None = Field(
+        default=None,
+        description="Best dense cosine similarity (0.0-1.0), or None for sparse-only matches",
+    )
+    ingested_at_utc: str | None = Field(
+        default=None, description="ISO timestamp when the paper embedding was stored"
+    )
     dense_abstract_rank: int | None = Field(
         default=None, description="1-based rank in dense abstract vector search"
     )

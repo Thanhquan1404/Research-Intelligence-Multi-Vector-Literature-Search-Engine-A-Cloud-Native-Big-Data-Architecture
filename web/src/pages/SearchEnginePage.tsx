@@ -1,120 +1,184 @@
-import React, { useState } from 'react';
-import { SearchMode, SearchAcrossSource, SearchResultItem } from '../types/search.types';
+import React, { useMemo, useState } from 'react';
+import { AlertCircle, AlertTriangle, Search } from 'lucide-react';
+import { useNodeHealthContext } from '../contexts/NodeHealthContext';
+import { searchApiClient } from '../api/searchApiClient';
 import {
-  mockSearchAcrossSources,
-  mockPipelineTelemetrySummary,
-  mockSearchResults,
-  popularSearchQueries,
-} from '../mock/mockSearchData';
+  MultiVectorSearchResponse,
+  SearchResultItem,
+  SearchServiceStatusItem,
+} from '../types/search.types';
+import { ConnectionStatusBadge } from '../components/ui/ConnectionStatusBadge';
 import { SearchHeroHeader } from '../features/search/SearchHeroHeader';
 import { SearchInputCapsule } from '../features/search/SearchInputCapsule';
-import { SearchModePills } from '../features/search/SearchModePills';
 import { SearchAcrossMatrix } from '../features/search/SearchAcrossMatrix';
-import { SearchPipelineTelemetry } from '../features/search/SearchPipelineTelemetry';
 import { SearchResultCard } from '../features/search/SearchResultCard';
 import { PaperDetailModal } from '../features/search/PaperDetailModal';
-import { Sparkles, RotateCcw, CheckCircle2 } from 'lucide-react';
 
 export const SearchEnginePage: React.FC = () => {
-  const [query, setQuery] = useState('');
-  const [activeMode, setActiveMode] = useState<SearchMode>('popular');
-  const [sources, setSources] = useState<SearchAcrossSource[]>(mockSearchAcrossSources);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [results, setResults] = useState<SearchResultItem[]>([]);
+  const { nodes, isInitialLoading: isHealthLoading, isApiConnected, errorMessage: healthError } =
+    useNodeHealthContext();
+
+  const [query, setQuery] = useState<string>('');
+  const [hasSearched, setHasSearched] = useState<boolean>(false);
+  const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchResponse, setSearchResponse] = useState<MultiVectorSearchResponse | null>(null);
   const [selectedPaper, setSelectedPaper] = useState<SearchResultItem | null>(null);
-  const [downloadToast, setDownloadToast] = useState<string | null>(null);
 
-  // Toggle active data source in the "Search Across" card
-  const handleToggleSource = (id: string) => {
-    setSources((prev) =>
-      prev.map((src) => (src.id === id ? { ...src, active: !src.active } : src))
-    );
-  };
+  const searchServices = useMemo<SearchServiceStatusItem[]>(() => {
+    const nodeA = nodes.find((n) => n.id === 'node-a');
+    const nodeB = nodes.find((n) => n.id === 'node-b');
+    const nodeC = nodes.find((n) => n.id === 'node-c');
 
-  // Execute Search Simulation
-  const handleExecuteSearch = (customQuery?: string) => {
-    const q = (customQuery ?? query).trim();
-    if (!q) return;
+    const findService = (
+      node: typeof nodeA,
+      matcher: (name: string) => boolean
+    ): { status: 'UP' | 'DOWN' | 'UNKNOWN'; latencyMs: number | null } => {
+      if (!node) return { status: 'UNKNOWN', latencyMs: null };
+      const svc = node.services.find((s) => matcher(s.name.toLowerCase()));
+      if (!svc) return { status: 'UNKNOWN', latencyMs: null };
+      return {
+        status: svc.status === 'UP' ? 'UP' : 'DOWN',
+        latencyMs: svc.latencyMs ?? null,
+      };
+    };
 
-    if (customQuery) {
-      setQuery(customQuery);
+    const fastapi = findService(nodeA, (n) => n.includes('fastapi'));
+    const pgvector = findService(nodeB, (n) => n.includes('postgres') || n.includes('pgbouncer'));
+    const minio = findService(nodeB, (n) => n.includes('minio'));
+    const specter2 = findService(nodeC, (n) => n.includes('specter2'));
+
+    return [
+      {
+        id: 'fastapi',
+        name: 'FastAPI Search',
+        nodeLabel: 'Node A (macOS M3)',
+        status: fastapi.status,
+        latencyMs: fastapi.latencyMs,
+        critical: true,
+      },
+      {
+        id: 'pgvector',
+        name: 'PostgreSQL pgvector',
+        nodeLabel: 'Node B (Ubuntu VM)',
+        status: pgvector.status,
+        latencyMs: pgvector.latencyMs,
+        critical: true,
+      },
+      {
+        id: 'minio',
+        name: 'MinIO S3 Lake',
+        nodeLabel: 'Node B (Ubuntu VM)',
+        status: minio.status,
+        latencyMs: minio.latencyMs,
+        critical: false,
+      },
+      {
+        id: 'specter2',
+        name: 'SPECTER2 GPU',
+        nodeLabel: 'Node C (Windows GPU)',
+        status: specter2.status,
+        latencyMs: specter2.latencyMs,
+        critical: true,
+      },
+    ];
+  }, [nodes]);
+
+  const criticalDownServices = searchServices.filter(
+    (s) => s.critical && s.status !== 'UP'
+  );
+  const clusterReady = isApiConnected && criticalDownServices.length === 0;
+
+  const handleExecuteSearch = async (searchQueryText?: string) => {
+    const q = (searchQueryText !== undefined ? searchQueryText : query).trim();
+    if (q.length < 3) {
+      setSearchError('Please enter at least 3 characters to search.');
+      return;
+    }
+    if (!clusterReady) {
+      const downNames = criticalDownServices.map((s) => s.name).join(', ');
+      setSearchError(
+        !isApiConnected
+          ? 'Search blocked: Backend API is not connected.'
+          : `Search blocked: Required service(s) unavailable (${downNames}).`
+      );
+      return;
     }
 
+    setSearchError(null);
     setIsSearching(true);
     setHasSearched(true);
 
-    // Simulate multi-vector retrieval delay
-    setTimeout(() => {
-      // Filter or rank based on query term
-      const lower = q.toLowerCase();
-      const filtered = mockSearchResults.filter(
-        (p) =>
-          p.title.toLowerCase().includes(lower) ||
-          p.abstract.toLowerCase().includes(lower) ||
-          p.matchedSnippet.toLowerCase().includes(lower) ||
-          lower.includes('transformer') ||
-          lower.includes('vector') ||
-          lower.includes('search') ||
-          lower.includes('specter')
-      );
-
-      setResults(filtered.length > 0 ? filtered : mockSearchResults);
+    try {
+      const response = await searchApiClient.searchMultiVector(q, 10, false);
+      setSearchResponse(response);
+    } catch (err) {
+      setSearchResponse(null);
+      setSearchError(err instanceof Error ? err.message : 'Multi-vector search failed.');
+    } finally {
       setIsSearching(false);
-    }, 450);
-  };
-
-  // Handle clicking a popular mode pill or popular search tag
-  const handleSelectMode = (mode: SearchMode) => {
-    setActiveMode(mode);
-    if (mode === 'popular') {
-      // Auto-trigger the first popular query if query is empty
-      const sample = popularSearchQueries[0];
-      setQuery(sample);
-      handleExecuteSearch(sample);
     }
   };
 
-  // Reset to initial hero view
-  const handleResetSearch = () => {
-    setQuery('');
-    setHasSearched(false);
-    setResults([]);
-  };
-
-  // Download PDF Action
-  const handleDownloadPdf = (item: SearchResultItem) => {
-    setDownloadToast(`Initiating MinIO stream for ${item.pdfMinioKey}...`);
-    setTimeout(() => {
-      setDownloadToast(`Successfully downloaded arXiv:${item.arxivId} from raw-arxiv-pdfs!`);
-      setTimeout(() => setDownloadToast(null), 3500);
-    }, 1200);
-  };
+  const results = searchResponse?.results ?? [];
 
   return (
-    <div className="relative min-h-[calc(100vh-4rem)] p-6 md:p-10 flex flex-col justify-start overflow-hidden">
-      {/* Ambient Neon Cyan/Blue Mesh Aura in Background */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[550px] bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgba(6,182,212,0.14),rgba(59,130,246,0.08),transparent_70%)] pointer-events-none" />
+    <div className="min-h-[calc(100vh-8rem)] flex flex-col justify-between pb-8">
+      {/* Top Bar: Standardized 2-State Connection Status */}
+      <div className="flex items-center justify-end pb-2">
+        <ConnectionStatusBadge isConnected={isApiConnected} />
+      </div>
 
-      {/* Download Notification Toast */}
-      {downloadToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#111C2E] border border-cyan-400 text-cyan-300 shadow-2xl shadow-cyan-500/20 text-xs font-mono font-medium animate-bounce">
-          <CheckCircle2 className="w-4 h-4 text-accent-green" />
-          <span>{downloadToast}</span>
+      {/* Fail-Closed Readiness Warning Banner */}
+      {!isHealthLoading && !clusterReady && (
+        <div className="max-w-4xl mx-auto w-full mb-4 p-3 rounded-xl bg-accent-amber/10 border border-accent-amber/40 text-accent-amber text-xs font-mono flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <div className="font-bold">Search Pipeline Unavailable</div>
+            <div className="text-text-secondary mt-0.5">
+              {healthError ||
+                `Critical search service(s) offline: ${criticalDownServices
+                  .map((s) => s.name)
+                  .join(', ')}.`}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Main Container */}
-      <div className="relative z-10 w-full max-w-5xl mx-auto space-y-8">
-        {/* ========================================================= */}
-        {/* State A: Idle State (Matches ui-figures/search-page.png)    */}
-        {/* ========================================================= */}
-        {!hasSearched && (
-          <div className="pt-8 md:pt-14 space-y-8 animate-fadeIn">
-            {/* 1. Hero Header (Icon + Multi-Vector Search Gradient Title + Subtitle) */}
-            <SearchHeroHeader />
+      {/* Search Error Notification */}
+      {searchError && (
+        <div className="max-w-4xl mx-auto w-full mb-4 p-3 rounded-xl bg-accent-red/10 border border-accent-red/40 text-accent-red text-xs font-mono flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{searchError}</span>
+        </div>
+      )}
 
-            {/* 2. Capsule Search Input Bar */}
+      {!hasSearched ? (
+        /* IDLE STATE */
+        <div className="flex-1 flex flex-col items-center justify-center py-6 space-y-6">
+          <SearchHeroHeader />
+
+          <div className="w-full">
+            <SearchInputCapsule
+              query={query}
+              onChangeQuery={setQuery}
+              onExecuteSearch={() => handleExecuteSearch()}
+              isSearching={isSearching}
+              placeholder="Search arXiv papers by concept, methodology, or equation..."
+            />
+
+            <SearchAcrossMatrix
+              services={searchServices}
+              clusterReady={clusterReady}
+              isLoading={isHealthLoading}
+              isApiConnected={isApiConnected}
+            />
+          </div>
+        </div>
+      ) : (
+        /* RESULTS STATE */
+        <div className="max-w-5xl mx-auto w-full space-y-6 pt-2">
+          <div className="space-y-4 pb-4 border-b border-border-subtle/60">
             <SearchInputCapsule
               query={query}
               onChangeQuery={setQuery}
@@ -122,113 +186,75 @@ export const SearchEnginePage: React.FC = () => {
               isSearching={isSearching}
             />
 
-            {/* 3. Search Mode Selector Pills (Popular, Vector, Semantic, Hybrid) */}
-            <SearchModePills
-              activeMode={activeMode}
-              onSelectMode={handleSelectMode}
+            <SearchAcrossMatrix
+              services={searchServices}
+              clusterReady={clusterReady}
+              isLoading={isHealthLoading}
+              isApiConnected={isApiConnected}
             />
-
-            {/* Popular Query Suggestion Chips */}
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono text-text-muted select-none">
-              <span className="flex items-center gap-1 text-cyan-400">
-                <Sparkles className="w-3.5 h-3.5 inline" /> Suggestions:
-              </span>
-              {popularSearchQueries.slice(0, 3).map((pq) => (
-                <button
-                  key={pq}
-                  type="button"
-                  onClick={() => handleExecuteSearch(pq)}
-                  className="px-2.5 py-1 rounded-md bg-surface-elevated/60 hover:bg-surface-elevated border border-border-subtle/70 hover:border-accent-blue/50 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
-                >
-                  "{pq}"
-                </button>
-              ))}
-            </div>
-
-            {/* 4. "Search Across" 4-Source Lakehouse Matrix Card + Cluster Status */}
-            <div className="pt-4">
-              <SearchAcrossMatrix
-                sources={sources}
-                onToggleSource={handleToggleSource}
-                clusterReady={true}
-              />
-            </div>
           </div>
-        )}
 
-        {/* ========================================================= */}
-        {/* State B: Executing / Results State                         */}
-        {/* ========================================================= */}
-        {hasSearched && (
-          <div className="space-y-6 animate-fadeIn">
-            {/* Top Compact Bar & Query Controls */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-border-subtle/80">
-              <div className="flex-1 max-w-2xl">
-                <SearchInputCapsule
-                  query={query}
-                  onChangeQuery={setQuery}
-                  onExecuteSearch={() => handleExecuteSearch()}
-                  isSearching={isSearching}
-                />
-              </div>
-
-              <div className="flex items-center gap-3 justify-end flex-shrink-0">
-                <SearchModePills
-                  activeMode={activeMode}
-                  onSelectMode={handleSelectMode}
-                />
-
-                <button
-                  type="button"
-                  onClick={handleResetSearch}
-                  title="Reset to Hero View"
-                  className="p-2.5 rounded-full bg-surface-elevated border border-border-subtle hover:border-accent-blue text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary font-mono">
+            <div>
+              {isSearching ? (
+                <span>Executing multi-vector retrieval &amp; Cross-Encoder reranking...</span>
+              ) : (
+                <span>
+                  Showing <strong className="text-text-primary">{results.length}</strong> ranked
+                  results for &ldquo;<strong className="text-accent-blue">{searchResponse?.query ?? query}</strong>&rdquo;
+                  {searchResponse && (
+                    <span className="text-text-muted">
+                      {' '}
+                      • {searchResponse.candidatesEvaluated} evaluated •{' '}
+                      {(searchResponse.timingsMs.total_ms ?? 0).toFixed(1)} ms
+                    </span>
+                  )}
+                </span>
+              )}
             </div>
 
-            {/* Pipeline Execution Telemetry Drawer */}
-            <SearchPipelineTelemetry
-              telemetry={mockPipelineTelemetrySummary}
-              isExecuting={isSearching}
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setHasSearched(false);
+                setQuery('');
+                setSearchResponse(null);
+                setSearchError(null);
+              }}
+              className="text-text-muted hover:text-text-primary underline transition-colors"
+            >
+              Reset Search
+            </button>
+          </div>
 
-            {/* Results Header */}
-            <div className="flex items-center justify-between pt-2">
-              <div className="text-xs font-mono text-text-muted">
-                Showing <strong className="text-cyan-400">{results.length}</strong> Ranked Papers for query{' '}
-                <span className="text-text-primary font-bold">"{query}"</span>
-              </div>
-              <div className="text-xs font-mono text-text-muted">
-                Algorithm: <strong className="text-accent-teal">SPECTER2 + HNSW + BM25 + RRF (k=60) + Cross-Encoder</strong>
-              </div>
+          {!isSearching && results.length === 0 && !searchError ? (
+            <div className="p-10 rounded-xl bg-surface/60 border border-border-subtle text-center space-y-2">
+              <Search className="w-7 h-7 text-text-muted mx-auto" />
+              <div className="text-sm font-semibold text-text-primary">No Matching Papers Found</div>
+              <p className="text-xs text-text-muted">
+                No indexed vectors in PostgreSQL pgvector matched your query.
+              </p>
             </div>
-
-            {/* Results List */}
+          ) : (
             <div className="space-y-4">
-              {results.map((paper, idx) => (
+              {results.map((paper) => (
                 <SearchResultCard
-                  key={paper.id}
+                  key={paper.arxivId}
                   item={paper}
-                  rankIndex={idx + 1}
-                  onSelectPaper={(p) => setSelectedPaper(p)}
-                  onDownloadPdf={handleDownloadPdf}
+                  onInspect={(p) => setSelectedPaper(p)}
                 />
               ))}
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
-      {/* Paper Inspection Modal */}
       <PaperDetailModal
         paper={selectedPaper}
-        isOpen={Boolean(selectedPaper)}
         onClose={() => setSelectedPaper(null)}
-        onDownloadPdf={handleDownloadPdf}
       />
     </div>
   );
 };
+
+export default SearchEnginePage;

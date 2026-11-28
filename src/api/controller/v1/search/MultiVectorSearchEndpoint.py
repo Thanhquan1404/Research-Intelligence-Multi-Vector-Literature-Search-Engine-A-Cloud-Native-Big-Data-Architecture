@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+import uuid
 from typing import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -12,6 +14,7 @@ from src.application.DTO.search.MultiVectorSearchRequestDTO import (
 from src.application.DTO.search.MultiVectorSearchResponseDTO import (
     MultiVectorSearchResponseDTO,
 )
+from src.application.DTO.storage.CommonApiResponseEnvelope import ApiResponseEnvelope
 from src.application.Features.search.MultiVectorSearchHandler import (
     MultiVectorSearchHandler,
 )
@@ -42,7 +45,7 @@ router = APIRouter(prefix="/search", tags=["Multi-Vector Search"])
 
 @router.post(
     "/multi-vector",
-    response_model=MultiVectorSearchResponseDTO,
+    response_model=ApiResponseEnvelope[MultiVectorSearchResponseDTO],
     status_code=status.HTTP_200_OK,
     summary="Execute multi-vector search with Weighted RRF and Cross-Encoder reranking",
     description=(
@@ -55,10 +58,18 @@ router = APIRouter(prefix="/search", tags=["Multi-Vector Search"])
 def search_multi_vector_endpoint(
     request: MultiVectorSearchRequestDTO,
     handler: MultiVectorSearchHandler = Depends(get_search_handler),
-) -> MultiVectorSearchResponseDTO:
+) -> ApiResponseEnvelope[MultiVectorSearchResponseDTO]:
     """Thin HTTP endpoint adapter delegating execution to MultiVectorSearchHandler."""
     try:
-        return handler.handle(request)
+        data = handler.handle(request)
+        return ApiResponseEnvelope[MultiVectorSearchResponseDTO](
+            status_code=200,
+            success=True,
+            message=f"Multi-vector search returned {len(data.results)} ranked paper(s).",
+            data=data,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            correlation_id=f"srch-{uuid.uuid4().hex[:8]}",
+        )
     except ValueError as val_err:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

@@ -1,7 +1,5 @@
 import React from 'react';
 import { ShieldCheck, Clock } from 'lucide-react';
-import { Badge } from '../ui/Badge';
-import { ConnectionStatusBadge } from '../ui/ConnectionStatusBadge';
 
 export interface TopHeaderProps {
   pageTitle: string;
@@ -13,8 +11,6 @@ export interface TopHeaderProps {
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
   pageTitle,
-  isMockMode = false,
-  isApiConnected = true,
   isSysusrAuthenticated = false,
   lastUpdated,
 }) => {

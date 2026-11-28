@@ -1,152 +1,161 @@
 import React from 'react';
+import { X, ExternalLink, FileText, Layers, Sparkles, Database } from 'lucide-react';
 import { SearchResultItem } from '../../types/search.types';
-import { Modal } from '../../components/ui/Modal';
-import { Badge } from '../../components/ui/Badge';
-import { Download, Database, Layers, Cpu, ShieldCheck } from 'lucide-react';
-import { formatBytes } from '../../utils/formatBytes';
 
-export interface PaperDetailModalProps {
+interface PaperDetailModalProps {
   paper: SearchResultItem | null;
-  isOpen: boolean;
   onClose: () => void;
-  onDownloadPdf: (paper: SearchResultItem) => void;
 }
 
 export const PaperDetailModal: React.FC<PaperDetailModalProps> = ({
   paper,
-  isOpen,
   onClose,
-  onDownloadPdf,
 }) => {
   if (!paper) return null;
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={`arXiv:${paper.arxivId} — Structured Paper Inspection`}
-      maxWidth="xl"
-    >
-      <div className="space-y-5 text-sm">
-        {/* Paper Header */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-mono font-bold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
-              arXiv:{paper.arxivId}
-            </span>
-            <span className="text-xs font-mono text-text-muted">
-              [{paper.primaryCategory}]
-            </span>
-            <Badge variant="normal" size="sm">
-              {(paper.similarityScore * 100).toFixed(1)}% Relevance Match
-            </Badge>
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-accent-purple/15 text-accent-purple border border-accent-purple/30">
-              Matched in {paper.imradSectionMatched}
-            </span>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+      <div className="w-full max-w-3xl bg-surface border border-border-subtle rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Modal Header */}
+        <div className="px-6 py-4 bg-surface-elevated/80 border-b border-border-subtle flex items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2 py-0.5 rounded bg-accent-blue/15 text-accent-blue border border-accent-blue/30 font-mono text-xs font-bold">
+                #{paper.finalRank}
+              </span>
+              <span className="font-mono text-xs font-bold text-accent-teal">
+                arXiv:{paper.arxivId}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-canvas border border-border-subtle text-text-secondary font-mono text-[10px]">
+                {paper.primaryCategory}
+              </span>
+              {paper.ingestedAtUtc && (
+                <span className="text-[11px] text-text-muted font-mono">
+                  Indexed: {new Date(paper.ingestedAtUtc).toLocaleDateString()}
+                </span>
+              )}
+            </div>
+            <h2 className="text-lg font-bold text-text-primary leading-snug">
+              {paper.title}
+            </h2>
           </div>
 
-          <h2 className="text-lg font-bold text-[#F1F5F9] leading-snug">
-            {paper.title}
-          </h2>
-
-          <div className="text-xs text-text-muted font-mono">
-            <strong>Authors:</strong> {paper.authors.join(', ')} • <strong>Published:</strong> {paper.publishedDate}
-          </div>
-        </div>
-
-        {/* Abstract */}
-        <div className="p-3.5 rounded-lg bg-surface-elevated/50 border border-border-subtle/80 space-y-1.5">
-          <div className="text-xs font-bold text-text-primary uppercase tracking-wider font-mono">
-            Abstract
-          </div>
-          <p className="text-xs text-text-secondary leading-relaxed">
-            {paper.abstract}
-          </p>
-        </div>
-
-        {/* Retrieval & Scoring Mechanics */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div className="p-2.5 rounded-lg bg-black/30 border border-border-subtle/60 text-center space-y-1">
-            <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-cyan-400">
-              <Cpu className="w-3.5 h-3.5" />
-              <span>Dense Rank</span>
-            </div>
-            <div className="text-base font-bold font-mono text-text-primary">
-              #{paper.denseRank}
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-lg bg-black/30 border border-border-subtle/60 text-center space-y-1">
-            <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-accent-teal">
-              <Database className="w-3.5 h-3.5" />
-              <span>Sparse Rank</span>
-            </div>
-            <div className="text-base font-bold font-mono text-text-primary">
-              #{paper.sparseRank}
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-lg bg-black/30 border border-border-subtle/60 text-center space-y-1">
-            <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-accent-amber">
-              <Layers className="w-3.5 h-3.5" />
-              <span>RRF Score</span>
-            </div>
-            <div className="text-base font-bold font-mono text-accent-amber">
-              {paper.rrfScore.toFixed(3)}
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-lg bg-black/30 border border-border-subtle/60 text-center space-y-1">
-            <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-accent-green">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Cross-Encoder</span>
-            </div>
-            <div className="text-base font-bold font-mono text-accent-green">
-              {paper.crossEncoderScore.toFixed(3)}
-            </div>
-          </div>
-        </div>
-
-        {/* Lakehouse Storage Pointers */}
-        <div className="p-3.5 rounded-lg bg-black/40 border border-border-subtle space-y-2 text-xs font-mono">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-text-primary">
-            Lakehouse Storage Pointers
-          </div>
-          <div className="space-y-1 text-text-muted">
-            <div className="flex items-center justify-between">
-              <span>MinIO Raw PDF Key:</span>
-              <span className="text-cyan-400 select-all">{paper.pdfMinioKey}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Structured Parquet:</span>
-              <span className="text-accent-teal select-all">{paper.structuredParquetKey}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Total Extracted Chunks:</span>
-              <span className="text-text-primary">{paper.chunkCount} chunks</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal Actions */}
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-subtle">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-surface-elevated hover:bg-surface border border-border-subtle text-text-secondary hover:text-text-primary text-xs font-semibold cursor-pointer"
+            className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface transition-colors"
+            aria-label="Close modal"
           >
-            Close
-          </button>
-          <button
-            type="button"
-            onClick={() => onDownloadPdf(paper)}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-accent-blue hover:bg-blue-600 text-white text-xs font-semibold shadow-md shadow-blue-500/20 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download PDF ({formatBytes(paper.pdfSizeBytes)})</span>
+            <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Modal Body */}
+        <div className="p-6 overflow-y-auto space-y-5 text-xs">
+          {/* Full Abstract */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-accent-blue" />
+              <span>Abstract</span>
+            </div>
+            <div className="p-4 rounded-xl bg-canvas/60 border border-border-subtle/70 text-text-secondary leading-relaxed text-[13px]">
+              {paper.abstractText || 'No abstract text stored for this paper.'}
+            </div>
+          </div>
+
+          {/* Multi-Vector Score & Rank Breakdown */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-accent-purple" />
+              <span>Multi-Vector Retrieval &amp; Reranking Telemetry</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted">Dense Abstract Rank</div>
+                <div className="text-sm font-bold text-text-primary mt-0.5">
+                  {paper.denseAbstractRank !== null ? `#${paper.denseAbstractRank}` : '—'}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted">Dense Method Rank</div>
+                <div className="text-sm font-bold text-text-primary mt-0.5">
+                  {paper.denseMethodRank !== null ? `#${paper.denseMethodRank}` : '—'}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted">Sparse BM25 Rank</div>
+                <div className="text-sm font-bold text-text-primary mt-0.5">
+                  {paper.sparseRank !== null ? `#${paper.sparseRank}` : '—'}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted">Cosine Similarity</div>
+                <div className="text-sm font-bold text-accent-green mt-0.5">
+                  {paper.similarityScore !== null
+                    ? `${(paper.similarityScore * 100).toFixed(1)}%`
+                    : '—'}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted">Weighted RRF Score</div>
+                <div className="text-sm font-bold text-accent-blue mt-0.5 tabular-nums">
+                  {paper.denseRrfScore.toFixed(4)}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted">Sparse Score</div>
+                <div className="text-sm font-bold text-text-primary mt-0.5 tabular-nums">
+                  {paper.sparseScore.toFixed(4)}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted">Cross-Encoder Score</div>
+                <div className="text-sm font-bold text-accent-purple mt-0.5 tabular-nums">
+                  {paper.crossEncoderScore.toFixed(3)}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-surface-elevated/50 border border-border-subtle/70">
+                <div className="text-[10px] text-text-muted flex items-center gap-1">
+                  <Database className="w-3 h-3 text-accent-teal" />
+                  <span>Indexed Chunks</span>
+                </div>
+                <div className="text-sm font-bold text-text-primary mt-0.5 tabular-nums">
+                  {paper.chunkCount}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Footer */}
+        <div className="px-6 py-4 bg-surface-elevated/60 border-t border-border-subtle flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-text-muted font-mono">
+            <Layers className="w-3.5 h-3.5 text-accent-teal" />
+            <span>PostgreSQL pgvector • SPECTER2 768-dim</span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <a
+              href={`https://arxiv.org/abs/${paper.arxivId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-lg bg-surface hover:bg-surface-elevated border border-border-subtle text-text-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-accent-teal" />
+              <span>arXiv Abstract</span>
+            </a>
+            <a
+              href={`https://arxiv.org/pdf/${paper.arxivId}.pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-lg bg-accent-blue hover:bg-accent-blue/90 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Open PDF</span>
+            </a>
+          </div>
+        </div>
       </div>
-    </Modal>
+    </div>
   );
 };

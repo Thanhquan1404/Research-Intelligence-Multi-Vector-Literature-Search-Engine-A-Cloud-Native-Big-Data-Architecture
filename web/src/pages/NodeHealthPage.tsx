@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNodeHealth } from '../hooks/useNodeHealth';
+import { useNodeHealthContext } from '../contexts/NodeHealthContext';
 import { NodeTopologyCard } from '../features/node-health/NodeTopologyCard';
 import { MeshLatencyMatrix } from '../features/node-health/MeshLatencyMatrix';
 import { ConnectionStatusBadge } from '../components/ui/ConnectionStatusBadge';
@@ -9,13 +9,11 @@ export const NodeHealthPage: React.FC = () => {
   const {
     nodes,
     meshMatrix,
-    connectionStatus,
+    isApiConnected,
     lastSyncedAt,
     isInitialLoading,
     errorMessage,
-  } = useNodeHealth(3000);
-
-  const isApiConnected = connectionStatus !== 'OFFLINE' && !errorMessage;
+  } = useNodeHealthContext();
 
   // Top-right floating error toast state
   const [showErrorToast, setShowErrorToast] = useState<boolean>(false);

@@ -14,6 +14,7 @@ export interface UseNodeHealthReturn {
   nodes: NodeHealthDetail[];
   meshMatrix: MeshLatencyMatrixData | null;
   connectionStatus: NodeConnectionStatus;
+  isApiConnected: boolean;
   lastSyncedAt: string | null;
   refresh: () => Promise<void>;
   isInitialLoading: boolean;
@@ -62,8 +63,10 @@ export function useNodeHealth(pollIntervalMs: number = 3000): UseNodeHealthRetur
 
       const msg = err instanceof Error ? err.message : 'Failed to reach Node Health API';
       setConnectionStatus('OFFLINE');
+      setNodes([]);
+      setMeshMatrix(null);
       setErrorMessage(msg);
-      // Zero-fallback: strictly do not load mock data
+      // Zero-fallback: strictly do not load or retain stale mock/offline data
     } finally {
       if (isMountedRef.current) {
         setIsInitialLoading(false);
@@ -89,10 +92,13 @@ export function useNodeHealth(pollIntervalMs: number = 3000): UseNodeHealthRetur
     };
   }, [fetchNodeHealthData, pollIntervalMs]);
 
+  const isApiConnected = errorMessage === null && nodes.length > 0;
+
   return {
     nodes,
     meshMatrix,
     connectionStatus,
+    isApiConnected,
     lastSyncedAt,
     refresh: fetchNodeHealthData,
     isInitialLoading,

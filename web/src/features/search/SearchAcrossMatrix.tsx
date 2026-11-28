@@ -1,75 +1,90 @@
 import React from 'react';
-import { SearchAcrossSource } from '../../types/search.types';
-import { Zap, FileText, Database, HardDrive, Code2, CheckCircle2 } from 'lucide-react';
+import { Server, Database, HardDrive, Cpu } from 'lucide-react';
+import { SearchServiceStatusItem } from '../../types/search.types';
 
-export interface SearchAcrossMatrixProps {
-  sources: SearchAcrossSource[];
-  onToggleSource?: (id: string) => void;
-  clusterReady?: boolean;
+interface SearchAcrossMatrixProps {
+  services: SearchServiceStatusItem[];
+  clusterReady: boolean;
+  isLoading: boolean;
+  isApiConnected: boolean;
 }
 
 export const SearchAcrossMatrix: React.FC<SearchAcrossMatrixProps> = ({
-  sources,
-  onToggleSource,
-  clusterReady = true,
+  services,
+  clusterReady,
+  isLoading,
+  isApiConnected,
 }) => {
-  const getSourceIcon = (iconType: string) => {
-    switch (iconType) {
-      case 'document':
-        return <FileText className="w-4 h-4 text-accent-blue" />;
-      case 'database':
-        return <Database className="w-4 h-4 text-accent-blue" />;
-      case 'storage':
-        return <HardDrive className="w-4 h-4 text-accent-blue" />;
-      case 'code':
-        return <Code2 className="w-4 h-4 text-accent-blue" />;
-      default:
-        return <FileText className="w-4 h-4 text-accent-blue" />;
+  const renderIcon = (id: SearchServiceStatusItem['id']) => {
+    switch (id) {
+      case 'fastapi':
+        return <Server className="w-4 h-4 text-accent-blue" />;
+      case 'pgvector':
+        return <Database className="w-4 h-4 text-accent-purple" />;
+      case 'minio':
+        return <HardDrive className="w-4 h-4 text-accent-teal" />;
+      case 'specter2':
+        return <Cpu className="w-4 h-4 text-accent-green" />;
     }
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto rounded-2xl bg-[#111C2E]/80 border border-border-subtle/80 p-5 backdrop-blur-md shadow-xl select-none">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-        {/* Left Section: "Search Across" Categories */}
-        <div className="space-y-3">
-          {/* Section Header */}
-          <div className="flex items-center gap-2 text-xs font-bold text-text-primary uppercase tracking-wider">
-            <Zap className="w-4 h-4 text-accent-amber fill-accent-amber/20" />
-            <span>Search Across</span>
+    <div className="w-full max-w-4xl mx-auto mt-5 p-4 rounded-xl bg-surface/60 border border-border-subtle/80 backdrop-blur-sm">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="flex-1 w-full">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mb-2.5 flex items-center justify-between">
+            <span>Search Across — Live Service Health</span>
+            {isLoading && <span className="font-mono text-[10px]">Probing nodes...</span>}
           </div>
 
-          {/* 4 Connected Source Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {sources.map((src) => {
-              const isActive = src.active !== false;
-
+            {services.map((svc) => {
+              const isUp = svc.status === 'UP';
+              const isDown = svc.status === 'DOWN';
               return (
                 <div
-                  key={src.id}
-                  onClick={() => onToggleSource?.(src.id)}
-                  title={`Indexed items: ${src.indexedCount.toLocaleString()}`}
-                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border transition-all duration-150 cursor-pointer ${
-                    isActive
-                      ? 'bg-surface-elevated/70 border-border-subtle hover:border-accent-blue/50'
-                      : 'bg-black/20 border-border-subtle/40 opacity-50 hover:opacity-80'
+                  key={svc.id}
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-left ${
+                    isUp
+                      ? 'bg-surface-elevated/80 border-border-subtle text-text-primary'
+                      : isDown
+                      ? 'bg-accent-red/10 border-accent-red/30 text-text-primary'
+                      : 'bg-surface-elevated/30 border-border-subtle/40 text-text-muted'
                   }`}
                 >
-                  {/* Icon Squircle */}
-                  <div className="w-8 h-8 rounded-lg bg-accent-blue/15 border border-accent-blue/30 flex items-center justify-center flex-shrink-0">
-                    {getSourceIcon(src.icon)}
+                  <div className="p-1.5 rounded-md bg-canvas/80 border border-border-subtle/60 shrink-0">
+                    {renderIcon(svc.id)}
                   </div>
-
-                  {/* Text Labels */}
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-text-primary truncate">
-                      {src.name}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold truncate">{svc.name}</div>
+                    <div className="text-[10px] text-text-muted font-mono truncate">
+                      {svc.nodeLabel}
                     </div>
-                    {src.subtext && (
-                      <div className="text-[10px] text-text-muted truncate">
-                        {src.subtext}
-                      </div>
-                    )}
+                  </div>
+                  <div className="text-right shrink-0 font-mono">
+                    <div
+                      className={`text-[10px] font-bold flex items-center justify-end gap-1 ${
+                        isUp
+                          ? 'text-accent-green'
+                          : isDown
+                          ? 'text-accent-red'
+                          : 'text-text-muted'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isUp
+                            ? 'bg-accent-green'
+                            : isDown
+                            ? 'bg-accent-red'
+                            : 'bg-text-muted'
+                        }`}
+                      />
+                      {svc.status}
+                    </div>
+                    <div className="text-[10px] text-text-muted tabular-nums">
+                      {svc.latencyMs !== null ? `${svc.latencyMs.toFixed(1)}ms` : '—'}
+                    </div>
                   </div>
                 </div>
               );
@@ -77,27 +92,35 @@ export const SearchAcrossMatrix: React.FC<SearchAcrossMatrixProps> = ({
           </div>
         </div>
 
-        {/* Right Section: Cluster Status Indicator */}
-        <div className="flex md:flex-col md:items-end justify-between md:justify-center pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-border-subtle/60 md:pl-6 flex-shrink-0 space-y-1">
+        {/* Right: Real-Time Search Readiness */}
+        <div className="w-full md:w-auto flex flex-col items-start md:items-end justify-center pl-0 md:pl-6 md:border-l border-border-subtle/60 pt-2 md:pt-0">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1">
+            Search Pipeline
+          </div>
           <div className="flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              {clusterReady && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-green opacity-75" />
-              )}
-              <span
-                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  clusterReady ? 'bg-accent-green' : 'bg-accent-amber'
-                }`}
-              />
-            </span>
-            <span className="text-xs font-bold text-accent-green tracking-wide">
-              {clusterReady ? 'Ready' : 'Degraded'}
+            <span
+              className={`w-2 h-2 rounded-full ${
+                !isApiConnected || !clusterReady
+                  ? 'bg-accent-red'
+                  : 'bg-accent-green animate-pulse'
+              }`}
+            />
+            <span
+              className={`text-xs font-bold font-mono ${
+                !isApiConnected || !clusterReady
+                  ? 'text-accent-red'
+                  : 'text-accent-green'
+              }`}
+            >
+              {!isApiConnected ? 'API Not Connected' : clusterReady ? 'Ready' : 'Unavailable'}
             </span>
           </div>
-
-          <div className="text-[11px] font-mono text-text-muted flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3 text-accent-green/80 inline" />
-            <span>All systems operational</span>
+          <div className="text-[10px] text-text-muted mt-0.5 font-mono">
+            {!isApiConnected
+              ? 'Backend unreachable'
+              : clusterReady
+              ? 'pgvector + SPECTER2 online'
+              : 'Critical search service down'}
           </div>
         </div>
       </div>

@@ -15,6 +15,8 @@ class MultiVectorSearchCandidate:
     abstract_text: str = ""
     primary_category: str = "cs.AI"
     method_summary: str = ""
+    chunk_count: int = 0
+    ingested_at_utc: str | None = None
 
     # Dense retrieval attributes
     dense_abstract_distance: float | None = None

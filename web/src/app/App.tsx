@@ -11,9 +11,10 @@ import { SearchEnginePage } from '../pages/SearchEnginePage';
 // import { AirflowManagementPage } from '../pages/AirflowManagementPage';
 import { DataIngestionManagementPage } from '../pages/DataIngestionManagementPage';
 import { useOverviewData } from '../hooks/useOverviewData';
+import { NodeHealthProvider } from '../contexts/NodeHealthContext';
 
 export const App: React.FC = () => {
-  const [activePage, setActivePage] = useState<PageId>('ingestion');
+  const [activePage, setActivePage] = useState<PageId>('search');
   const { domainData, errorMessage: overviewError, lastSyncedAt } = useOverviewData();
 
   const getPageTitle = (page: PageId): string => {
@@ -42,19 +43,20 @@ export const App: React.FC = () => {
   };
 
   const maxUsagePct = domainData?.vm_host_disk?.used_pct ?? 0;
-  const isExemptMockPage = activePage === 'search' || activePage === 'purge';
+  const isExemptMockPage = activePage === 'purge';
   const isApiConnected = !overviewError && domainData !== null;
 
   return (
-    <DashboardLayout
-      activePage={activePage}
-      onPageSelect={setActivePage}
-      pageTitle={getPageTitle(activePage)}
-      maxUsagePct={maxUsagePct}
-      isMockMode={isExemptMockPage}
-      isApiConnected={isApiConnected}
-      lastUpdated={lastSyncedAt}
-    >
+    <NodeHealthProvider>
+      <DashboardLayout
+        activePage={activePage}
+        onPageSelect={setActivePage}
+        pageTitle={getPageTitle(activePage)}
+        maxUsagePct={maxUsagePct}
+        isMockMode={isExemptMockPage}
+        isApiConnected={isApiConnected}
+        lastUpdated={lastSyncedAt}
+      >
       {activePage === 'overview' && (
         <OverviewPage
           onNavigateToPurge={() => setActivePage('purge')}
@@ -92,7 +94,8 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
-    </DashboardLayout>
+      </DashboardLayout>
+    </NodeHealthProvider>
   );
 };
 

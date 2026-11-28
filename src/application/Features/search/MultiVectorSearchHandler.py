@@ -145,26 +145,41 @@ class MultiVectorSearchHandler:
 
         # 10. Map top-K to Response DTO
         top_k = min(request.top_k, len(reranked))
-        result_items = [
-            PaperSearchResultItemDTO(
-                arxiv_id=c.arxiv_id,
-                title=c.title,
-                primary_category=c.primary_category,
-                abstract_snippet=(
-                    c.abstract_text[:280] + "..."
-                    if len(c.abstract_text) > 280
-                    else c.abstract_text
-                ),
-                dense_abstract_rank=c.dense_abstract_rank,
-                dense_method_rank=c.dense_method_rank,
-                dense_rrf_score=c.dense_rrf_score,
-                sparse_rank=c.sparse_rank,
-                sparse_score=c.sparse_score,
-                cross_encoder_score=c.cross_encoder_score,
-                final_rank=c.final_rank,
+        result_items = []
+        for c in reranked[:top_k]:
+            distances = [
+                d
+                for d in (c.dense_abstract_distance, c.dense_method_distance)
+                if d is not None
+            ]
+            similarity_score = (
+                round(max(0.0, min(1.0, 1.0 - min(distances))), 4)
+                if distances
+                else None
             )
-            for c in reranked[:top_k]
-        ]
+            result_items.append(
+                PaperSearchResultItemDTO(
+                    arxiv_id=c.arxiv_id,
+                    title=c.title,
+                    primary_category=c.primary_category,
+                    abstract_snippet=(
+                        c.abstract_text[:280] + "..."
+                        if len(c.abstract_text) > 280
+                        else c.abstract_text
+                    ),
+                    abstract_text=c.abstract_text,
+                    chunk_count=c.chunk_count,
+                    similarity_score=similarity_score,
+                    ingested_at_utc=c.ingested_at_utc,
+                    dense_abstract_rank=c.dense_abstract_rank,
+                    dense_method_rank=c.dense_method_rank,
+                    dense_rrf_score=c.dense_rrf_score,
+                    sparse_rank=c.sparse_rank,
+                    sparse_score=c.sparse_score,
+                    cross_encoder_score=c.cross_encoder_score,
+                    final_rank=c.final_rank,
+                )
+            )
 
         return MultiVectorSearchResponseDTO(
             query=clean_query,

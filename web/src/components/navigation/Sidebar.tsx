@@ -10,6 +10,7 @@ import {
   Settings,
   DatabaseZap,
 } from 'lucide-react';
+import { useNodeHealthContext } from '../../contexts/NodeHealthContext';
 // [ARCHIVED: Apache Airflow Deactivated]
 // import { AirflowPinwheelLogo } from '../../features/airflow/AirflowPinwheelLogo';
 
@@ -35,6 +36,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onPageSelect,
   storageWarningCount = 1,
 }) => {
+  const { nodes, isInitialLoading, isApiConnected, errorMessage } = useNodeHealthContext();
+
+  const CANONICAL_NODE_NAMES: Record<string, string> = {
+    'node-a': 'Node A (macOS M3)',
+    'node-b': 'Node B (Ubuntu VM)',
+    'node-c': 'Node C (Windows GPU)',
+  };
+
+  const renderNodeStatusStyle = (status: string) => {
+    const normalized = status.toUpperCase();
+    if (normalized === 'HEALTHY') {
+      return { dot: 'bg-accent-green', text: 'text-accent-green', label: 'Healthy' };
+    }
+    if (normalized === 'DEGRADED') {
+      return { dot: 'bg-accent-amber', text: 'text-accent-amber', label: 'Degraded' };
+    }
+    if (normalized === 'OFFLINE') {
+      return { dot: 'bg-accent-red', text: 'text-accent-red', label: 'Offline' };
+    }
+    return { dot: 'bg-text-muted', text: 'text-text-muted', label: status };
+  };
   const navItems = [
     {
       id: 'overview' as PageId,
@@ -150,34 +172,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </div>
 
-      {/* Cluster Node Summary Footer */}
+      {/* Cluster Node Summary Footer (Aligned Live with Node Health) */}
       <div className="mt-auto p-4 border-t border-border-subtle/80 bg-black/10">
         <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-2">
           CLUSTER STATUS
         </div>
-        <div className="space-y-1.5 text-xs font-mono">
-          <div className="flex items-center justify-between">
+        {isInitialLoading ? (
+          <div className="text-[11px] font-mono text-text-muted">Connecting...</div>
+        ) : errorMessage || !isApiConnected ? (
+          <div className="flex items-center justify-between text-xs font-mono">
             <span className="flex items-center gap-1.5 text-text-secondary">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
-              Node A (macOS M3)
+              <span className="w-1.5 h-1.5 rounded-full bg-accent-red" />
+              Cluster Telemetry
             </span>
-            <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
+            <span className="text-[11px] text-accent-red font-semibold">API Not Connected</span>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-text-secondary">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
-              Node B (Ubuntu VM)
-            </span>
-            <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
+        ) : (
+          <div className="space-y-1.5 text-xs font-mono">
+            {nodes.map((node) => {
+              const st = renderNodeStatusStyle(node.status);
+              const label = CANONICAL_NODE_NAMES[node.id] || node.name;
+              return (
+                <div key={node.id} className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-text-secondary truncate">
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}`} />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  <span className={`text-[11px] font-semibold shrink-0 ${st.text}`}>
+                    {st.label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-text-secondary">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
-              Node C (Windows GPU)
-            </span>
-            <span className="text-[11px] text-accent-green font-semibold">Healthy</span>
-          </div>
-        </div>
+        )}
       </div>
     </aside>
   );
