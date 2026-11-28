@@ -63,6 +63,21 @@ class TestWeightedReciprocalRankFusionService(unittest.TestCase):
         fused = service.fuse(abs_stream, [], limit=3)
         self.assertEqual(len(fused), 3)
 
+    def test_rrf_ignores_negative_method_similarity_candidates(self):
+        service = WeightedReciprocalRankFusionService(weight_abstract=0.6, weight_methods=0.4, k=60)
+        abs_top = MultiVectorSearchCandidate(
+            arxiv_id="paper_abs",
+            title="Abstract Top",
+            dense_abstract_distance=0.1,
+        )
+        bad_meth = MultiVectorSearchCandidate(
+            arxiv_id="paper_bad_meth",
+            title="Negative Method Sim",
+            dense_method_distance=1.45,
+        )
+        fused = service.fuse([abs_top], [bad_meth], limit=10)
+        self.assertEqual([c.arxiv_id for c in fused], ["paper_abs"])
+
 
 if __name__ == "__main__":
     unittest.main()

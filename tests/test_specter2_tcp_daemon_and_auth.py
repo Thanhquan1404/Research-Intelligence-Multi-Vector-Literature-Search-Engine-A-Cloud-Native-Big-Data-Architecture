@@ -6,6 +6,9 @@ import socket
 import time
 import unittest
 
+from src.infrastructure.adapters.specter2_direct_transformer_adapter import (
+    Specter2DirectTransformerAdapter,
+)
 from src.infrastructure.adapters.specter2_tcp_client_adapter import (
     Specter2TcpClientAdapter,
 )
@@ -97,6 +100,15 @@ class TestSpecter2TcpDaemonAndAuth(unittest.TestCase):
         )
         with self.assertRaises(ConnectionError):
             client.embed_texts(["Probe to dead port"])
+
+    def test_direct_adapter_fails_loudly_when_model_unloaded_and_synthetic_disabled(self) -> None:
+        adapter = Specter2DirectTransformerAdapter(
+            model_name="nonexistent/specter2-missing-model",
+            force_synthetic_fallback=False,
+        )
+        with self.assertRaises(RuntimeError) as ctx:
+            adapter.embed_texts(["Should fail loudly instead of returning synthetic sine waves"])
+        self.assertIn("Failed to load SPECTER2 model", str(ctx.exception))
 
 
 if __name__ == "__main__":

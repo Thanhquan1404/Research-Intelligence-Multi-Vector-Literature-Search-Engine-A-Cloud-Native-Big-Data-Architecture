@@ -452,6 +452,8 @@ class PipelineDependencyInjectionContainer:
         self,
         emitter: EventEmitterPort | None = None,
         on_progress: Callable[[int, int, str], None] | None = None,
+        *,
+        force_reembed: bool = False,
     ) -> ArxivPaperVectorizationStation:
         """Build Station 5: ArxivPaperVectorizationStation."""
         preprocessor = PaperNlpTextPreprocessor()
@@ -487,17 +489,21 @@ class PipelineDependencyInjectionContainer:
             emitter=emitter or self.get_event_emitter(),
             limit=self.vectorization_config.limit_papers,
             on_progress=on_progress,
+            force_reembed=force_reembed,
         )
 
     def build_vectorization_use_case(
         self,
         emitter: EventEmitterPort | None = None,
         on_progress: Callable[[int, int, str], None] | None = None,
+        *,
+        force_reembed: bool = False,
     ) -> VectorizeArxivParquetUseCase:
         """Build VectorizeArxivParquetUseCase."""
         station = self.build_vectorization_station(
             emitter=emitter,
             on_progress=on_progress,
+            force_reembed=force_reembed,
         )
         return VectorizeArxivParquetUseCase(vectorization_station=station)
 
@@ -565,6 +571,7 @@ class PipelineDependencyInjectionContainer:
             quota_policy=quota_policy,
             text_builder=text_builder,
             validator=validator,
+            min_similarity_score=self.search_config.min_similarity_score,
         )
 
     def get_worker_env_defaults(self) -> IngestionWorkerSettings:

@@ -35,7 +35,7 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
           </span>
         </div>
 
-        {/* <span
+        <span
           className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
             item.similarityScore !== null
               ? 'bg-accent-green/15 text-accent-green border-accent-green/30'
@@ -43,7 +43,7 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
           }`}
         >
           {matchBadge}
-        </span> */}
+        </span>
       </div>
 
       {/* Title */}

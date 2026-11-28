@@ -191,6 +191,34 @@ class TestVectorizationStation(unittest.TestCase):
         self.assertEqual(res.details["papers_skipped"], 1)
         self.assertEqual(len(repo.saved), 0)
 
+    def test_station_skips_already_embedded_unless_force_reembed(self) -> None:
+        reader = MockLakeReader()
+        model = MockEmbeddingModel()
+        repo = MockVectorRepo()
+
+        station = ArxivPaperVectorizationStation(
+            lake_reader=reader,
+            embedding_model=model,
+            vector_repo=repo,
+            force_reembed=False,
+        )
+        first = station.execute()
+        self.assertEqual(first.details["papers_vectorized"], 1)
+
+        second = station.execute()
+        self.assertEqual(second.details["papers_vectorized"], 0)
+        self.assertEqual(second.details["papers_skipped"], 1)
+
+        reembed_station = ArxivPaperVectorizationStation(
+            lake_reader=reader,
+            embedding_model=model,
+            vector_repo=repo,
+            force_reembed=True,
+        )
+        third = reembed_station.execute()
+        self.assertEqual(third.details["papers_vectorized"], 1)
+        self.assertEqual(len(repo.saved), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

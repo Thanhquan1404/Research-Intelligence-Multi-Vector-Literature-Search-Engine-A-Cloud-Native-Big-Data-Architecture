@@ -43,7 +43,9 @@ class Specter2TcpModelInferenceDaemon:
         self._sock: socket.socket | None = None
 
     def start(self, blocking: bool = True) -> None:
-        """Bind TCP socket and start accepting client requests."""
+        """Eagerly load SPECTER2 weights, bind TCP socket, and serve requests."""
+        warmup_info = self._adapter.warmup()
+        logger.info("SPECTER2 TCP Daemon warmup status: %s", warmup_info)
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind((self._host, self._port))
@@ -179,6 +181,8 @@ class Specter2TcpModelInferenceDaemon:
             "vram_total_mb": None,
             "gpu_name": None,
             "cuda_available": False,
+            "model_loaded": self._adapter.is_model_loaded,
+            "synthetic_mode": self._adapter.is_synthetic_mode,
         }
 
         # 1. CPU & Memory via psutil (if available)

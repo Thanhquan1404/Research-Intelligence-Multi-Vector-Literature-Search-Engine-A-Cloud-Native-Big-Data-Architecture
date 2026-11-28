@@ -47,6 +47,7 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         emitter: EventEmitterPort | None = None,
         limit: int | None = None,
         on_progress: Callable[[int, int, str], None] | None = None,
+        force_reembed: bool = False,
     ) -> None:
         self._lake_reader = lake_reader
         self._embedding_model = embedding_model
@@ -70,6 +71,7 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         self._emitter = emitter or NullEventEmitter()
         self._limit = limit
         self._on_progress = on_progress
+        self._force_reembed = force_reembed
 
     @property
     def station_name(self) -> str:
@@ -251,16 +253,40 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
             "timings": timings,
         }
 
+    def _extract_doc_arxiv_id(self, doc: dict[str, Any]) -> str:
+        front_matter = doc.get("front_matter", {}) or {}
+        raw_doc_id = str(doc.get("doc_id") or "")
+        parsed_id = raw_doc_id.replace("arxiv_", "") if raw_doc_id.startswith("arxiv_") else raw_doc_id
+        return str(
+            doc.get("native_id")
+            or doc.get("arxiv_id")
+            or front_matter.get("arxiv_id")
+            or parsed_id
+        )
+
     def execute(self) -> StationResult:
-        """Run vectorization station over papers in the data lake."""
+        """Run vectorization station over unembedded papers (or all when force_reembed=True)."""
         start_station = time.perf_counter()
-        documents = self._lake_reader.read_paper_records(limit=self._limit)
+        skip_ids: set[str] = set()
+        if not self._force_reembed and hasattr(self._vector_repo, "list_existing_arxiv_ids"):
+            try:
+                skip_ids = set(self._vector_repo.list_existing_arxiv_ids())
+            except Exception as exc:
+                logger.warning("Could not fetch existing vector IDs (%s); continuing.", exc)
+
+        try:
+            documents = self._lake_reader.read_paper_records(
+                limit=self._limit,
+                skip_arxiv_ids=skip_ids if not self._force_reembed else None,
+            )
+        except TypeError:
+            documents = self._lake_reader.read_paper_records(limit=self._limit)
 
         if not documents:
             return StationResult(
                 station_name=self.station_name,
                 status="SKIPPED",
-                details={"reason": "No paper documents found in lake reader source."},
+                details={"reason": "No pending paper documents found in lake reader source."},
             )
 
         vectorized_count = 0
@@ -269,8 +295,11 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         paper_timings: list[dict[str, Any]] = []
 
         for idx, doc in enumerate(documents, start=1):
+            aid = self._extract_doc_arxiv_id(doc) or f"doc_{idx}"
+            if not self._force_reembed and self._vector_repo.paper_vector_exists(aid):
+                skipped_count += 1
+                continue
             if self._on_progress:
-                aid = str(doc.get("arxiv_id") or doc.get("native_id") or f"doc_{idx}")
                 self._on_progress(idx, len(documents), aid)
 
             try:
@@ -282,7 +311,7 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
                 total_chunks += res.get("chunk_count", 0)
                 paper_timings.append(res)
             except Exception as e:
-                logger.error("Failed to vectorize document: %s", e)
+                logger.error("Failed to vectorize document %s: %s", aid, e)
 
         total_station_duration_s = time.perf_counter() - start_station
         avg_paper_ms = (

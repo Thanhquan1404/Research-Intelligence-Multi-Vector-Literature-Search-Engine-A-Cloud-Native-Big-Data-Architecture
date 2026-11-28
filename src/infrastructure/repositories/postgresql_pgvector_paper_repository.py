@@ -132,6 +132,16 @@ class PostgresqlPgvectorPaperRepository(
         finally:
             conn.close()
 
+    def list_existing_arxiv_ids(self) -> set[str]:
+        """Return all arXiv IDs currently stored in arxiv_paper_embeddings."""
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT arxiv_id FROM arxiv_paper_embeddings;")
+                return {str(row[0]) for row in cur.fetchall() if row and row[0]}
+        finally:
+            conn.close()
+
     def paper_vector_exists(self, arxiv_id: str) -> bool:
         """Check if an embedding record already exists for the given paper."""
         conn = self._get_connection()
@@ -327,10 +337,11 @@ class PostgresqlPgvectorPaperRepository(
                            created_at::text
                     FROM arxiv_paper_embeddings
                     WHERE method_vector IS NOT NULL
+                      AND (method_vector <=> %s) < 1.0
                     ORDER BY method_vector <=> %s
                     LIMIT %s;
                     """,
-                    (vec_str, vec_str, limit),
+                    (vec_str, vec_str, vec_str, limit),
                 )
                 rows = cur.fetchall()
                 return [

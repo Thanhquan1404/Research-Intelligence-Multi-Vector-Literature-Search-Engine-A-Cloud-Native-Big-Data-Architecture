@@ -18,8 +18,8 @@ class WeightedReciprocalRankFusionService:
 
     def __init__(
         self,
-        weight_abstract: float = 0.4,
-        weight_methods: float = 0.6,
+        weight_abstract: float = 0.6,
+        weight_methods: float = 0.4,
         k: int = 60,
     ) -> None:
         if weight_abstract < 0.0 or weight_methods < 0.0:
@@ -61,8 +61,13 @@ class WeightedReciprocalRankFusionService:
             cand.add_source_branch("dense_abstract")
             candidate_pool[cand.arxiv_id] = cand
 
-        # 2. Process Method Branch (1-based ranks)
-        for rank, cand in enumerate(method_candidates, start=1):
+        # 2. Process Method Branch (ignore non-positive cosine similarity when distance >= 1.0)
+        filtered_methods = [
+            cand
+            for cand in method_candidates
+            if cand.dense_method_distance is None or cand.dense_method_distance < 1.0
+        ]
+        for rank, cand in enumerate(filtered_methods, start=1):
             cand.dense_method_rank = rank
             cand.add_source_branch("dense_method")
             if cand.arxiv_id in candidate_pool:
