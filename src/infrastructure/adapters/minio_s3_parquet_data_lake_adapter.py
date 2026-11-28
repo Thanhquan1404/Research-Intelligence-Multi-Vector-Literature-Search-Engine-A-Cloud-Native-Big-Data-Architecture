@@ -54,3 +54,11 @@ class MinioS3ParquetDataLakeAdapter(ParquetDataLakeStoragePort):
             return True
         except S3Error:
             return False
+
+    def delete_parquet(self, bucket: str, key: str) -> bool:
+        """Delete Parquet object from data lake (rollback on embedding rejection)."""
+        try:
+            self._client.remove_object(bucket, key)
+            return True
+        except S3Error:
+            return False

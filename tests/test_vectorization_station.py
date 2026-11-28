@@ -11,7 +11,10 @@ from src.application.stations.arxiv_paper_vectorization_station import (
 from src.domain.entities.paper_vector_record import PaperVectorRecord
 from src.domain.ports.paper_lake_reader_port import PaperLakeReaderPort
 from src.domain.ports.paper_vector_repository_port import PaperVectorRepositoryPort
+from src.domain.ports.parquet_data_lake_storage_port import NullParquetDataLakeStorage
+from src.domain.ports.rejected_paper_registry_port import NullRejectedPaperRegistry
 from src.domain.ports.specter_model_embedding_port import SpecterModelEmbeddingPort
+from src.domain.ports.transient_blob_storage_port import NullTransientBlobStorage
 
 
 VALID_ACADEMIC_ABSTRACT = (
@@ -218,6 +221,41 @@ class TestVectorizationStation(unittest.TestCase):
         third = reembed_station.execute()
         self.assertEqual(third.details["papers_vectorized"], 1)
         self.assertEqual(len(repo.saved), 2)
+
+    def test_station_rolls_back_raw_and_parquet_when_unembeddable(self) -> None:
+        lake_key = "category=cs.AI/2405.0099.parquet"
+        reader = MockLakeReader(
+            records=[
+                {
+                    "native_id": "2405.0099",
+                    "title": "Unembeddable Abstract Paper",
+                    "primary_category": "cs.AI",
+                    "_lake_object_key": lake_key,
+                    "front_matter": {"abstract": "Too short"},
+                    "body": [],
+                }
+            ]
+        )
+        blob = NullTransientBlobStorage()
+        blob.put_blob("raw-arxiv-pdfs", "raw/2405.0099.pdf", b"%PDF-1.4\n")
+        parquet = NullParquetDataLakeStorage()
+        parquet.store_parquet("arxiv-parquet-lake", lake_key, b"PAR1badPAR1")
+        rejected = NullRejectedPaperRegistry()
+
+        station = ArxivPaperVectorizationStation(
+            lake_reader=reader,
+            embedding_model=MockEmbeddingModel(),
+            vector_repo=MockVectorRepo(),
+            blob_storage=blob,
+            parquet_lake=parquet,
+            rejected_registry=rejected,
+        )
+        res = station.execute()
+        self.assertEqual(res.details["papers_vectorized"], 0)
+        self.assertEqual(res.details["papers_rolled_back"], 1)
+        self.assertFalse(blob.blob_exists("raw-arxiv-pdfs", "raw/2405.0099.pdf"))
+        self.assertFalse(parquet.parquet_exists("arxiv-parquet-lake", lake_key))
+        self.assertTrue(rejected.is_rejected("2405.0099"))
 
 
 if __name__ == "__main__":

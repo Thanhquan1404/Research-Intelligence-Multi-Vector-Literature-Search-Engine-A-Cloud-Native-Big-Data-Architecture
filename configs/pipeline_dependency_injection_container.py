@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Callable
 
 from configs.arxiv_pipeline_orchestration_config import (
@@ -87,6 +88,9 @@ from src.domain.ports.parquet_data_lake_storage_port import (
 from src.domain.ports.pipeline_telemetry_event_emitter_port import (
     EventEmitterPort,
     NullEventEmitter,
+)
+from src.domain.ports.rejected_paper_registry_port import (
+    RejectedPaperRegistryPort,
 )
 from src.domain.ports.specter_model_embedding_port import (
     SpecterModelEmbeddingPort,
@@ -179,6 +183,9 @@ from src.infrastructure.repositories.filesystem_arxiv_paper_repository import (
 )
 from src.infrastructure.repositories.json_ingestion_worker_state_repository import (
     JsonIngestionWorkerStateRepository,
+)
+from src.infrastructure.repositories.json_rejected_paper_registry import (
+    JsonRejectedPaperRegistry,
 )
 from src.infrastructure.repositories.postgresql_pgvector_paper_repository import (
     PostgresqlPgvectorPaperRepository,
@@ -300,6 +307,11 @@ class PipelineDependencyInjectionContainer:
             save_report=True,
         )
 
+    def get_rejected_paper_registry(self) -> RejectedPaperRegistryPort:
+        return JsonRejectedPaperRegistry(
+            Path(self.worker_config.state_dir) / "rejected_arxiv_ids.json"
+        )
+
     def build_ingest_station(
         self,
         on_progress: Callable[[int, int, Any], None] | None = None,
@@ -322,6 +334,12 @@ class PipelineDependencyInjectionContainer:
             allow_overwrite_existing=self.pipeline_config.allow_overwrite_existing,
             parquet_lake=self.get_parquet_data_lake(),
             parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
+            rejected_registry=self.get_rejected_paper_registry(),
+            abstract_quality_gate=PaperTextQualityGateEvaluator(
+                min_tokens=self.chunking_config.min_section_tokens,
+                min_density=self.chunking_config.min_information_density,
+            ),
+            abstract_preprocessor=PaperNlpTextPreprocessor(),
         )
 
     def build_structuring_station(
@@ -351,6 +369,7 @@ class PipelineDependencyInjectionContainer:
             json_extracted_topic=self.kafka_config.json_extracted_topic,
             allow_overwrite_existing=self.pipeline_config.allow_overwrite_existing,
             burn_raw_after_structuring=self.minio_config.burn_raw_after_structuring,
+            rejected_registry=self.get_rejected_paper_registry(),
         )
 
     def build_audit_station(self) -> ArxivQualityAuditStation:
@@ -490,6 +509,11 @@ class PipelineDependencyInjectionContainer:
             limit=self.vectorization_config.limit_papers,
             on_progress=on_progress,
             force_reembed=force_reembed,
+            blob_storage=self.get_transient_blob_storage(),
+            parquet_lake=self.get_parquet_data_lake(),
+            rejected_registry=self.get_rejected_paper_registry(),
+            raw_staging_bucket=self.minio_config.raw_staging_bucket,
+            parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
         )
 
     def build_vectorization_use_case(
@@ -633,6 +657,12 @@ class PipelineDependencyInjectionContainer:
             allow_overwrite_existing=self.pipeline_config.allow_overwrite_existing,
             parquet_lake=self.get_parquet_data_lake(),
             parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
+            rejected_registry=self.get_rejected_paper_registry(),
+            abstract_quality_gate=PaperTextQualityGateEvaluator(
+                min_tokens=self.chunking_config.min_section_tokens,
+                min_density=self.chunking_config.min_information_density,
+            ),
+            abstract_preprocessor=PaperNlpTextPreprocessor(),
         )
         return RunArxivPipelineUseCase(
             health_station=self.build_health_station(),
@@ -647,12 +677,13 @@ class PipelineDependencyInjectionContainer:
     def build_vectorization_use_case_with_limit(
         self, limit_papers: int
     ) -> VectorizeArxivParquetUseCase:
-        """Assemble Station 5 vectorization use case with dynamic paper limit."""
+        """Assemble Station 5 vectorization use case with dynamic paper limit (<=0 = unlimited)."""
         from dataclasses import replace
 
         original_cfg = self.vectorization_config
+        resolved_limit = None if limit_papers <= 0 else limit_papers
         try:
-            self.vectorization_config = replace(original_cfg, limit_papers=limit_papers)
+            self.vectorization_config = replace(original_cfg, limit_papers=resolved_limit)
             return self.build_vectorization_use_case()
         finally:
             self.vectorization_config = original_cfg

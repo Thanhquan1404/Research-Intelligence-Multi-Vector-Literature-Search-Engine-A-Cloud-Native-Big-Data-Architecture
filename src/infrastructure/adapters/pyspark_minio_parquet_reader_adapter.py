@@ -68,6 +68,7 @@ class PySparkMinioParquetReaderAdapter(PaperLakeReaderPort):
                     first_row = {k: v[0] for k, v in dict_data.items()}
                     if not first_row.get("arxiv_id"):
                         first_row["arxiv_id"] = inferred_id
+                    first_row["_lake_object_key"] = obj.object_name
                     records.append(first_row)
                     if limit and len(records) >= limit:
                         break

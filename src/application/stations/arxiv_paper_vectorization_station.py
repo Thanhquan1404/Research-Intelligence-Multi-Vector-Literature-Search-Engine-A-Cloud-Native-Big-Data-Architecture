@@ -13,11 +13,23 @@ from src.application.stations.pipeline_station_protocol import (
 from src.domain.entities.paper_semantic_chunk import PaperSemanticChunk
 from src.domain.ports.paper_lake_reader_port import PaperLakeReaderPort
 from src.domain.ports.paper_vector_repository_port import PaperVectorRepositoryPort
+from src.domain.ports.parquet_data_lake_storage_port import (
+    NullParquetDataLakeStorage,
+    ParquetDataLakeStoragePort,
+)
 from src.domain.ports.pipeline_telemetry_event_emitter_port import (
     EventEmitterPort,
     NullEventEmitter,
 )
+from src.domain.ports.rejected_paper_registry_port import (
+    NullRejectedPaperRegistry,
+    RejectedPaperRegistryPort,
+)
 from src.domain.ports.specter_model_embedding_port import SpecterModelEmbeddingPort
+from src.domain.ports.transient_blob_storage_port import (
+    NullTransientBlobStorage,
+    TransientBlobStoragePort,
+)
 from src.domain.services.paper_embedding_aggregator import PaperEmbeddingAggregator
 from src.domain.services.paper_nlp_text_preprocessor import PaperNlpTextPreprocessor
 from src.domain.services.paper_text_quality_gate_evaluator import (
@@ -48,6 +60,11 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         limit: int | None = None,
         on_progress: Callable[[int, int, str], None] | None = None,
         force_reembed: bool = False,
+        blob_storage: TransientBlobStoragePort | None = None,
+        parquet_lake: ParquetDataLakeStoragePort | None = None,
+        rejected_registry: RejectedPaperRegistryPort | None = None,
+        raw_staging_bucket: str = "raw-arxiv-pdfs",
+        parquet_lake_bucket: str = "arxiv-parquet-lake",
     ) -> None:
         self._lake_reader = lake_reader
         self._embedding_model = embedding_model
@@ -72,6 +89,11 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         self._limit = limit
         self._on_progress = on_progress
         self._force_reembed = force_reembed
+        self._blob_storage = blob_storage or NullTransientBlobStorage()
+        self._parquet_lake = parquet_lake or NullParquetDataLakeStorage()
+        self._rejected_registry = rejected_registry or NullRejectedPaperRegistry()
+        self._raw_staging_bucket = raw_staging_bucket
+        self._parquet_lake_bucket = parquet_lake_bucket
 
     @property
     def station_name(self) -> str:
@@ -264,6 +286,30 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
             or parsed_id
         )
 
+    def _rollback_unembeddable_paper(
+        self,
+        arxiv_id: str,
+        primary_category: str,
+        lake_object_key: str | None,
+        reason: str,
+        *,
+        mark_rejected: bool = True,
+    ) -> None:
+        """Delete raw PDF and Parquet artifacts when a paper cannot be embedded into PgVector."""
+        raw_key = f"raw/{arxiv_id}.pdf"
+        parquet_key = lake_object_key or f"category={primary_category or 'general'}/{arxiv_id}.parquet"
+        burned = self._blob_storage.burn_blob(self._raw_staging_bucket, raw_key)
+        deleted_pq = self._parquet_lake.delete_parquet(self._parquet_lake_bucket, parquet_key)
+        if mark_rejected:
+            self._rejected_registry.mark_rejected(arxiv_id, reason)
+        logger.info(
+            "Rolled back unembeddable paper arXiv:%s (raw_burned=%s, parquet_deleted=%s, reason=%s)",
+            arxiv_id,
+            burned,
+            deleted_pq,
+            reason,
+        )
+
     def execute(self) -> StationResult:
         """Run vectorization station over unembedded papers (or all when force_reembed=True)."""
         start_station = time.perf_counter()
@@ -291,11 +337,17 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
 
         vectorized_count = 0
         skipped_count = 0
+        rolled_back_count = 0
         total_chunks = 0
         paper_timings: list[dict[str, Any]] = []
 
         for idx, doc in enumerate(documents, start=1):
             aid = self._extract_doc_arxiv_id(doc) or f"doc_{idx}"
+            front_matter = doc.get("front_matter", {}) or {}
+            primary_cat = str(
+                doc.get("primary_category") or front_matter.get("primary_category") or "general"
+            )
+            lake_key = doc.get("_lake_object_key")
             if not self._force_reembed and self._vector_repo.paper_vector_exists(aid):
                 skipped_count += 1
                 continue
@@ -308,10 +360,27 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
                     vectorized_count += 1
                 else:
                     skipped_count += 1
+                    rolled_back_count += 1
+                    self._rollback_unembeddable_paper(
+                        aid,
+                        primary_cat,
+                        lake_key,
+                        str(res.get("reason") or "QUALITY_GATE_SKIPPED"),
+                        mark_rejected=True,
+                    )
                 total_chunks += res.get("chunk_count", 0)
                 paper_timings.append(res)
             except Exception as e:
                 logger.error("Failed to vectorize document %s: %s", aid, e)
+                skipped_count += 1
+                rolled_back_count += 1
+                self._rollback_unembeddable_paper(
+                    aid,
+                    primary_cat,
+                    lake_key,
+                    f"{type(e).__name__}: {e}",
+                    mark_rejected=isinstance(e, ValueError),
+                )
 
         total_station_duration_s = time.perf_counter() - start_station
         avg_paper_ms = (
@@ -326,6 +395,7 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
             details={
                 "papers_vectorized": vectorized_count,
                 "papers_skipped": skipped_count,
+                "papers_rolled_back": rolled_back_count,
                 "total_chunks_created": total_chunks,
                 "total_duration_seconds": round(total_station_duration_s, 3),
                 "avg_paper_latency_ms": round(avg_paper_ms, 2),

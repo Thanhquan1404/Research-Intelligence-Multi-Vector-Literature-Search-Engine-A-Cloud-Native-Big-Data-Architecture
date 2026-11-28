@@ -171,10 +171,10 @@ class RunManagedIngestionWorkerUseCase:
                 self._repo.append_cycle_report(report)
                 return report
 
-            # 3. Optional Station 5: SPECTER2 GPU Vectorization -> pgvector
+            # 3. Optional Station 5: SPECTER2 GPU Vectorization -> pgvector (process all pending papers)
             if settings.run_vectorization and self._vectorization_factory is not None:
                 t_vec = time.perf_counter()
-                vec_uc = self._vectorization_factory(effective_limit)
+                vec_uc = self._vectorization_factory(0)
                 vec_summary = vec_uc.execute()
                 vec_duration = round(time.perf_counter() - t_vec, 3)
                 vec_status = str(vec_summary.get("status", "FAIL"))
