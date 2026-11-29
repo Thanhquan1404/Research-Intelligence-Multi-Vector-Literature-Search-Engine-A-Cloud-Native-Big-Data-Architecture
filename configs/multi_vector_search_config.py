@@ -16,8 +16,8 @@ class MultiVectorSearchConfig:
     weight_methods: float = 0.4
 
     # Dynamic Candidate Quota Parameters
-    quota_dense_normal: int = 30
-    quota_sparse_normal: int = 10
+    quota_dense_normal: int = 150
+    quota_sparse_normal: int = 50
     quota_dense_high_load: int = 15
     quota_sparse_high_load: int = 5
     concurrency_threshold_high_load: int = 10
@@ -48,8 +48,8 @@ class MultiVectorSearchConfig:
             rrf_k=int(os.getenv("SEARCH_RRF_K", "60")),
             weight_abstract=float(os.getenv("SEARCH_WEIGHT_ABSTRACT", "0.6")),
             weight_methods=float(os.getenv("SEARCH_WEIGHT_METHODS", "0.4")),
-            quota_dense_normal=int(os.getenv("SEARCH_QUOTA_DENSE_NORMAL", "30")),
-            quota_sparse_normal=int(os.getenv("SEARCH_QUOTA_SPARSE_NORMAL", "10")),
+            quota_dense_normal=int(os.getenv("SEARCH_QUOTA_DENSE_NORMAL", "150")),
+            quota_sparse_normal=int(os.getenv("SEARCH_QUOTA_SPARSE_NORMAL", "50")),
             quota_dense_high_load=int(os.getenv("SEARCH_QUOTA_DENSE_HIGH_LOAD", "15")),
             quota_sparse_high_load=int(os.getenv("SEARCH_QUOTA_SPARSE_HIGH_LOAD", "5")),
             concurrency_threshold_high_load=int(

@@ -16,6 +16,8 @@ docs
 
 .venv-airflow
 
+report
+
 web/node_modules
 web/node_modules/.package-lock.json
 web/node_modules/.bin/autoprefixer
@@ -18724,3 +18726,8 @@ web/package-lock.json
 ui-figures/airflow-management-page.png
 ui-figures/search-page.png
 ui-figures/topology-page.png
+web/.vite/deps/_metadata.json
+web/.vite/deps/package.json
+benchmark/LitSearch/ingestion_checkpoint.json
+benchmark/LitSearch/evaluation_checkpoint.json
+benchmark/LitSearch/golden_dataset.json

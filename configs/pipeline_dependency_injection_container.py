@@ -47,6 +47,9 @@ from src.application.stations.arxiv_quality_audit_station import (
 from src.application.use_cases.run_arxiv_pipeline_use_case import (
     RunArxivPipelineUseCase,
 )
+from src.application.use_cases.run_litsearch_benchmark_use_case import (
+    RunLitSearchBenchmarkUseCase,
+)
 from src.application.use_cases.run_managed_ingestion_worker_use_case import (
     RunManagedIngestionWorkerUseCase,
 )
@@ -130,6 +133,9 @@ from src.infrastructure.adapters.daily_rotating_jsonl_event_emitter import (
 from src.infrastructure.adapters.filesystem_paper_lake_reader_adapter import (
     FilesystemPaperLakeReaderAdapter,
 )
+from src.infrastructure.adapters.huggingface_litsearch_loader_adapter import (
+    HuggingFaceLitSearchLoaderAdapter,
+)
 from src.infrastructure.adapters.kafka_dead_letter_queue_adapter import (
     KafkaDeadLetterQueueAdapter,
 )
@@ -141,6 +147,12 @@ from src.infrastructure.adapters.local_filesystem_multi_vector_retriever_adapter
 )
 from src.infrastructure.adapters.minio_s3_parquet_data_lake_adapter import (
     MinioS3ParquetDataLakeAdapter,
+)
+from src.infrastructure.adapters.minio_s3_storage_telemetry_adapter import (
+    MinioS3StorageTelemetryAdapter,
+)
+from src.infrastructure.adapters.postgresql_storage_telemetry_adapter import (
+    PostgresqlStorageTelemetryAdapter,
 )
 from src.infrastructure.adapters.minio_s3_transient_blob_storage_adapter import (
     MinioS3TransientBlobStorageAdapter,
@@ -695,4 +707,26 @@ class PipelineDependencyInjectionContainer:
             state_repository=self.get_worker_state_repository(),
             pipeline_factory=self.build_pipeline_use_case_with_overrides,
             vectorization_factory=self.build_vectorization_use_case_with_limit,
+        )
+
+    def build_litsearch_benchmark_use_case(
+        self,
+        *,
+        batch_size: int = 32,
+        benchmark_dir: str = "benchmark/LitSearch",
+    ) -> RunLitSearchBenchmarkUseCase:
+        """Assemble Priority 1 princeton-nlp/LitSearch benchmark use case."""
+        return RunLitSearchBenchmarkUseCase(
+            dataset_port=HuggingFaceLitSearchLoaderAdapter(),
+            embedding_port=self.get_specter_embedding_adapter(),
+            vector_repo=self.get_paper_vector_repository(),
+            parquet_lake=self.get_parquet_data_lake(),
+            parquet_serializer=self.get_parquet_serializer(),
+            search_handler=self.build_multi_vector_search_handler(),
+            minio_telemetry=MinioS3StorageTelemetryAdapter() if self.minio_config.enabled else None,
+            postgres_telemetry=PostgresqlStorageTelemetryAdapter() if self.pgvector_config.enabled else None,
+            benchmark_dir=benchmark_dir,
+            parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
+            raw_pdf_bucket=self.minio_config.raw_staging_bucket,
+            batch_size=batch_size,
         )

@@ -34,7 +34,7 @@ class MultiVectorSearchValidator:
                 f"Search query exceeds maximum length of {self._max_chars} characters."
             )
 
-        if dto.top_k < 1 or dto.top_k > 50:
+        if dto.top_k < 1 or dto.top_k > 100:
             raise ValueError(
-                f"top_k parameter must be between 1 and 50, got {dto.top_k}."
+                f"top_k parameter must be between 1 and 100, got {dto.top_k}."
             )

@@ -14,6 +14,10 @@ class PaperVectorRepositoryPort(Protocol):
         """Persist or upsert a full paper vector record with chunks."""
         ...
 
+    def save_paper_vectors_batch(self, records: list[PaperVectorRecord]) -> int:
+        """Persist or upsert a batch of paper vector records in one transaction."""
+        ...
+
     def paper_vector_exists(self, arxiv_id: str) -> bool:
         """Check if an embedding record already exists for the given paper."""
         ...
@@ -40,6 +44,9 @@ class NullPaperVectorRepository(PaperVectorRepositoryPort):
 
     def save_paper_vector(self, record: PaperVectorRecord) -> None:
         pass
+
+    def save_paper_vectors_batch(self, records: list[PaperVectorRecord]) -> int:
+        return len(records)
 
     def paper_vector_exists(self, arxiv_id: str) -> bool:
         return False

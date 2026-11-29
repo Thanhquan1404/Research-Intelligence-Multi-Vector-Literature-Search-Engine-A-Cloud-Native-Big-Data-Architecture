@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -46,7 +47,7 @@ class MinioS3StorageTelemetryAdapter(MinioStorageTelemetryPort):
         )
         self._timeout = timeout_seconds
 
-    def _execute_s3_get(self, path: str) -> bytes:
+    def _execute_s3_get(self, path: str, canonical_query: str = "") -> bytes:
         """Execute SigV4 authenticated S3 GET request auto-synchronizing with server Date."""
         health_url = f"{self._protocol}://{self._host}/minio/health/live"
         head_req = urllib.request.Request(health_url, method="HEAD")
@@ -69,7 +70,7 @@ class MinioS3StorageTelemetryAdapter(MinioStorageTelemetryPort):
         )
         signed_headers = "host;x-amz-content-sha256;x-amz-date"
         canonical_request = (
-            f"GET\n{path}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
+            f"GET\n{path}\n{canonical_query}\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
         )
         algorithm = "AWS4-HMAC-SHA256"
         credential_scope = f"{date_stamp}/us-east-1/s3/aws4_request"
@@ -95,6 +96,8 @@ class MinioS3StorageTelemetryAdapter(MinioStorageTelemetryPort):
         )
 
         target_url = f"{self._protocol}://{self._host}{path}"
+        if canonical_query:
+            target_url = f"{target_url}?{canonical_query}"
         get_req = urllib.request.Request(
             target_url,
             headers={
@@ -108,29 +111,45 @@ class MinioS3StorageTelemetryAdapter(MinioStorageTelemetryPort):
             return resp.read()
 
     def get_bucket_telemetry(self, bucket_name: str) -> dict[str, Any]:
-        """Fetch byte count, object count, and last ingested timestamp for a bucket."""
+        """Fetch byte count, object count, and last ingested timestamp across all pages."""
         try:
-            content = self._execute_s3_get(f"/{bucket_name}/")
-            root = ET.fromstring(content)
             ns = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
-            contents = root.findall("s3:Contents", ns)
-
             total_bytes = 0
+            object_count = 0
             latest_iso: str | None = None
-            for item in contents:
-                size_elem = item.find("s3:Size", ns)
-                if size_elem is not None and size_elem.text:
-                    total_bytes += int(size_elem.text)
-                lm_elem = item.find("s3:LastModified", ns)
-                if lm_elem is not None and lm_elem.text:
-                    item_dt = lm_elem.text
-                    if latest_iso is None or item_dt > latest_iso:
-                        latest_iso = item_dt
+            marker = ""
+
+            while True:
+                query = f"marker={urllib.parse.quote(marker, safe='')}" if marker else ""
+                content = self._execute_s3_get(f"/{bucket_name}/", canonical_query=query)
+                root = ET.fromstring(content)
+                contents = root.findall("s3:Contents", ns)
+
+                last_key = ""
+                for item in contents:
+                    object_count += 1
+                    key_elem = item.find("s3:Key", ns)
+                    if key_elem is not None and key_elem.text:
+                        last_key = key_elem.text
+                    size_elem = item.find("s3:Size", ns)
+                    if size_elem is not None and size_elem.text:
+                        total_bytes += int(size_elem.text)
+                    lm_elem = item.find("s3:LastModified", ns)
+                    if lm_elem is not None and lm_elem.text:
+                        item_dt = lm_elem.text
+                        if latest_iso is None or item_dt > latest_iso:
+                            latest_iso = item_dt
+
+                trunc_elem = root.find("s3:IsTruncated", ns)
+                is_truncated = trunc_elem is not None and (trunc_elem.text or "").lower() == "true"
+                if not is_truncated or not last_key or last_key == marker:
+                    break
+                marker = last_key
 
             return {
                 "name": bucket_name,
                 "bytes": total_bytes,
-                "object_count": len(contents),
+                "object_count": object_count,
                 "last_ingested_at": latest_iso,
             }
         except Exception:

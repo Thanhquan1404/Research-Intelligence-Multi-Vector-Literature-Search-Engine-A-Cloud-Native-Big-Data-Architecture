@@ -132,6 +132,93 @@ class PostgresqlPgvectorPaperRepository(
         finally:
             conn.close()
 
+    def save_paper_vectors_batch(self, records: list[PaperVectorRecord]) -> int:
+        """Upsert multiple paper vector records and chunks over a single transaction."""
+        if not records:
+            return 0
+        from psycopg2.extras import execute_values
+
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cur:
+                paper_rows = [
+                    (
+                        r.arxiv_id,
+                        r.title,
+                        r.primary_category,
+                        r.abstract_text,
+                        self._format_vector(r.paper_vector),
+                        self._format_vector(r.abstract_vector),
+                        self._format_vector(r.method_vector) if r.method_vector is not None else None,
+                        r.chunk_count,
+                        r.cluster_id,
+                        r.centroid_distance,
+                    )
+                    for r in records
+                ]
+                execute_values(
+                    cur,
+                    """
+                    INSERT INTO arxiv_paper_embeddings (
+                        arxiv_id, title, primary_category, abstract_text,
+                        paper_vector, abstract_vector, method_vector,
+                        chunk_count, cluster_id, centroid_distance, created_at
+                    ) VALUES %s
+                    ON CONFLICT (arxiv_id) DO UPDATE SET
+                        title = EXCLUDED.title,
+                        primary_category = EXCLUDED.primary_category,
+                        abstract_text = EXCLUDED.abstract_text,
+                        paper_vector = EXCLUDED.paper_vector,
+                        abstract_vector = EXCLUDED.abstract_vector,
+                        method_vector = EXCLUDED.method_vector,
+                        chunk_count = EXCLUDED.chunk_count,
+                        cluster_id = EXCLUDED.cluster_id,
+                        centroid_distance = EXCLUDED.centroid_distance;
+                    """,
+                    paper_rows,
+                    template="(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())",
+                    page_size=64,
+                )
+
+                chunk_rows = [
+                    (
+                        c.chunk_id,
+                        c.arxiv_id,
+                        c.section_heading,
+                        c.imrad_role,
+                        c.chunk_index,
+                        c.chunk_text,
+                        c.token_count,
+                        self._format_vector(c.vector),
+                    )
+                    for r in records
+                    for c in r.chunks
+                ]
+                if chunk_rows:
+                    execute_values(
+                        cur,
+                        """
+                        INSERT INTO arxiv_paper_chunks (
+                            chunk_id, arxiv_id, section_heading,
+                            imrad_role, chunk_index, chunk_text,
+                            token_count, chunk_vector, created_at
+                        ) VALUES %s
+                        ON CONFLICT (chunk_id) DO UPDATE SET
+                            section_heading = EXCLUDED.section_heading,
+                            imrad_role = EXCLUDED.imrad_role,
+                            chunk_text = EXCLUDED.chunk_text,
+                            token_count = EXCLUDED.token_count,
+                            chunk_vector = EXCLUDED.chunk_vector;
+                        """,
+                        chunk_rows,
+                        template="(%s, %s, %s, %s, %s, %s, %s, %s, NOW())",
+                        page_size=128,
+                    )
+            conn.commit()
+            return len(records)
+        finally:
+            conn.close()
+
     def list_existing_arxiv_ids(self) -> set[str]:
         """Return all arXiv IDs currently stored in arxiv_paper_embeddings."""
         conn = self._get_connection()

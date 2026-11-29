@@ -22,17 +22,44 @@ class TestMultiVectorSearchValidator(unittest.TestCase):
         with self.assertRaises(ValueError):
             validator.validate(dto)
 
+    def test_top_k_100_allowed_and_above_100_rejected(self):
+        from pydantic import ValidationError
+
+        validator = MultiVectorSearchValidator()
+        dto_100 = MultiVectorSearchRequestDTO(query="scientific literature retrieval", top_k=100)
+        validator.validate(dto_100)
+        with self.assertRaises(ValidationError):
+            MultiVectorSearchRequestDTO(query="scientific literature retrieval", top_k=101)
+
     def test_query_too_short_raises(self):
         validator = MultiVectorSearchValidator(min_query_chars=15)
         dto = MultiVectorSearchRequestDTO(query="transformer", top_k=5)
         with self.assertRaises(ValueError):
             validator.validate(dto)
 
+    def test_top_k_100_allowed_and_above_100_rejected(self):
+        from pydantic import ValidationError
+
+        validator = MultiVectorSearchValidator()
+        dto_100 = MultiVectorSearchRequestDTO(query="scientific literature retrieval", top_k=100)
+        validator.validate(dto_100)
+        with self.assertRaises(ValidationError):
+            MultiVectorSearchRequestDTO(query="scientific literature retrieval", top_k=101)
+
     def test_query_too_long_raises(self):
         validator = MultiVectorSearchValidator(max_query_chars=20)
         dto = MultiVectorSearchRequestDTO(query="a" * 25, top_k=5)
         with self.assertRaises(ValueError):
             validator.validate(dto)
+
+    def test_top_k_100_allowed_and_above_100_rejected(self):
+        from pydantic import ValidationError
+
+        validator = MultiVectorSearchValidator()
+        dto_100 = MultiVectorSearchRequestDTO(query="scientific literature retrieval", top_k=100)
+        validator.validate(dto_100)
+        with self.assertRaises(ValidationError):
+            MultiVectorSearchRequestDTO(query="scientific literature retrieval", top_k=101)
 
 
 if __name__ == "__main__":

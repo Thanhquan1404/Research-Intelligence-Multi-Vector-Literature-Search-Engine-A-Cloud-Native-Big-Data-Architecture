@@ -1,0 +1,173 @@
+{
+  "benchmark": "princeton-nlp/LitSearch",
+  "generated_at_utc": "2026-11-29T11:57:16.123244+00:00",
+  "golden_dataset_path": "benchmark/LitSearch/golden_dataset.json",
+  "golden_queries_total": 597,
+  "ingestion": {},
+  "retrieval": {
+    "queries_evaluated": 597,
+    "recall_at_k": {
+      "recall@5": 0.5269,
+      "recall@10": 0.604,
+      "recall@25": 0.6769,
+      "recall@50": 0.7393,
+      "recall@100": 0.7761
+    },
+    "hit_rate_at_k": {
+      "hit@5": 0.536,
+      "hit@10": 0.6131,
+      "hit@25": 0.6851,
+      "hit@50": 0.7487,
+      "hit@100": 0.7856
+    },
+    "mrr_at_10": 0.4233,
+    "by_query_set": {
+      "inline_acl": {
+        "count": 98,
+        "recall_at_k": {
+          "recall@5": 0.5313,
+          "recall@10": 0.6384,
+          "recall@25": 0.7051,
+          "recall@50": 0.8046,
+          "recall@100": 0.8403
+        },
+        "mrr_at_10": 0.4552
+      },
+      "inline_nonacl": {
+        "count": 253,
+        "recall_at_k": {
+          "recall@5": 0.4921,
+          "recall@10": 0.5573,
+          "recall@25": 0.6561,
+          "recall@50": 0.6897,
+          "recall@100": 0.7391
+        },
+        "mrr_at_10": 0.4117
+      },
+      "manual_acl": {
+        "count": 155,
+        "recall_at_k": {
+          "recall@5": 0.5871,
+          "recall@10": 0.6774,
+          "recall@25": 0.7226,
+          "recall@50": 0.7935,
+          "recall@100": 0.8129
+        },
+        "mrr_at_10": 0.4518
+      },
+      "manual_iclr": {
+        "count": 91,
+        "recall_at_k": {
+          "recall@5": 0.5165,
+          "recall@10": 0.5714,
+          "recall@25": 0.6264,
+          "recall@50": 0.7143,
+          "recall@100": 0.7473
+        },
+        "mrr_at_10": 0.3729
+      }
+    },
+    "latency_ms": {
+      "query_embedding_ms": {
+        "mean_ms": 436.94,
+        "p50_ms": 139.15,
+        "p90_ms": 1088.47,
+        "p95_ms": 1154.86,
+        "p99_ms": 1277.41
+      },
+      "dense_retrieval_ms": {
+        "mean_ms": 381.98,
+        "p50_ms": 359.43,
+        "p90_ms": 458.22,
+        "p95_ms": 516.91,
+        "p99_ms": 793.61
+      },
+      "sparse_retrieval_ms": {
+        "mean_ms": 82.13,
+        "p50_ms": 77.63,
+        "p90_ms": 92.11,
+        "p95_ms": 102.14,
+        "p99_ms": 176.75
+      },
+      "rrf_fusion_ms": {
+        "mean_ms": 0.31,
+        "p50_ms": 0.27,
+        "p90_ms": 0.48,
+        "p95_ms": 0.6,
+        "p99_ms": 0.95
+      },
+      "cross_encoder_ms": {
+        "mean_ms": 3176.5,
+        "p50_ms": 3586.4,
+        "p90_ms": 4869.8,
+        "p95_ms": 5061.49,
+        "p99_ms": 5502.45
+      },
+      "total_ms": {
+        "mean_ms": 4078.39,
+        "p50_ms": 4286.35,
+        "p90_ms": 5869.74,
+        "p95_ms": 6123.77,
+        "p99_ms": 7348.46
+      }
+    }
+  },
+  "storage": {
+    "before": {
+      "captured_at_utc": "2026-11-29T10:51:24.653412+00:00",
+      "raw_pdf_bucket": {
+        "name": "raw-arxiv-pdfs",
+        "bytes": 1232591718,
+        "object_count": 273,
+        "last_ingested_at": "2026-11-29T09:03:04.448Z"
+      },
+      "parquet_lake_bucket": {
+        "name": "arxiv-parquet-lake",
+        "bytes": 309745367,
+        "object_count": 10273,
+        "last_ingested_at": "2026-11-29T10:18:45.107Z"
+      },
+      "pgvector_store": {
+        "embeddings_rows": 10273,
+        "embeddings_bytes": 13238272,
+        "chunks_rows": 229,
+        "chunks_bytes": 376832,
+        "indexes_bytes": 106995712,
+        "total_bytes": 219914240
+      }
+    },
+    "after": {
+      "captured_at_utc": "2026-11-29T11:57:14.132105+00:00",
+      "raw_pdf_bucket": {
+        "name": "raw-arxiv-pdfs",
+        "bytes": 1273691341,
+        "object_count": 298,
+        "last_ingested_at": "2026-11-29T11:18:56.952Z"
+      },
+      "parquet_lake_bucket": {
+        "name": "arxiv-parquet-lake",
+        "bytes": 310896258,
+        "object_count": 10298,
+        "last_ingested_at": "2026-11-29T11:19:51.861Z"
+      },
+      "pgvector_store": {
+        "embeddings_rows": 10298,
+        "embeddings_bytes": 13279232,
+        "chunks_rows": 267,
+        "chunks_bytes": 376832,
+        "indexes_bytes": 107266048,
+        "total_bytes": 220741632
+      }
+    },
+    "optimization_metrics": {
+      "parquet_object_count": 10298,
+      "pgvector_embeddings_rows": 10298,
+      "raw_pdf_added_bytes": 41099623,
+      "parquet_added_bytes": 1150891,
+      "pgvector_added_bytes": 827392,
+      "burn_mode_total_bytes": 531637890,
+      "burn_mode_bytes_per_paper": 51625.35,
+      "burn_mode_kb_per_paper": 50.42
+    }
+  }
+}

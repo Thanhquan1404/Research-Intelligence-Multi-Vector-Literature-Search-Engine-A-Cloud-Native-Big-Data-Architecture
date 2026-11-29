@@ -18,7 +18,7 @@ class MultiVectorSearchRequestDTO(BaseModel):
     top_k: int = Field(
         default=10,
         ge=1,
-        le=50,
+        le=100,
         description="Maximum number of top-ranked paper candidates to return.",
     )
     force_high_load: bool = Field(

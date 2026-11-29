@@ -19,6 +19,7 @@ USER_SCRIPTS = [
     "run_network_benchmark.py",
     "run_worker.py",
     "check_ingestion_worker_gateway.py",
+    "run_litsearch_benchmark.py",
 ]
 
 

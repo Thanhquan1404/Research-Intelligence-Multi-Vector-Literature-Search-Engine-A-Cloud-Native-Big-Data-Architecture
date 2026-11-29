@@ -21,8 +21,8 @@ class SearchCandidateQuotaPolicy:
 
     def __init__(
         self,
-        normal_dense: int = 30,
-        normal_sparse: int = 10,
+        normal_dense: int = 150,
+        normal_sparse: int = 50,
         high_load_dense: int = 15,
         high_load_sparse: int = 5,
         concurrency_threshold: int = 10,

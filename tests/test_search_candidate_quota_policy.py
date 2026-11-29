@@ -47,6 +47,13 @@ class TestSearchCandidateQuotaPolicy(unittest.TestCase):
         self.assertEqual(alloc.tier, "extreme_load")
         self.assertTrue(alloc.bypass_cross_encoder)
 
+    def test_default_normal_quota_supports_recall_at_100(self):
+        policy = SearchCandidateQuotaPolicy()
+        alloc = policy.evaluate(active_concurrency=0)
+        self.assertEqual(alloc.dense_quota, 150)
+        self.assertEqual(alloc.sparse_quota, 50)
+        self.assertEqual(alloc.total_quota, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

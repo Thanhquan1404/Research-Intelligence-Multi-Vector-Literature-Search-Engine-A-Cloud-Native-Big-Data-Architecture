@@ -35,6 +35,7 @@ class PaperEmbeddingAggregator:
         chunks: Sequence[PaperSemanticChunk],
         embedding_model: str = "allenai/specter2_base",
         abstract_text: str | None = None,
+        method_vector_override: Sequence[float] | None = None,
     ) -> PaperVectorRecord:
         """Create an aggregated PaperVectorRecord with strictly validated unit vectors."""
         dim = len(abstract_vector) if abstract_vector else 768
@@ -46,7 +47,14 @@ class PaperEmbeddingAggregator:
             raise ValueError(f"Abstract vector integrity check failed: {abs_check.reason}")
 
         norm_method: list[float] | None = None
-        if chunks:
+        if method_vector_override is not None:
+            norm_method = l2_normalize(method_vector_override)
+            method_check = self._gate.validate(norm_method)
+            if not method_check.passed:
+                raise ValueError(
+                    f"Method vector integrity check failed: {method_check.reason}"
+                )
+        elif chunks:
             chunk_vectors = [c.vector for c in chunks if c.vector]
             if chunk_vectors:
                 pooled_method = compute_centroid(chunk_vectors)
