@@ -24,6 +24,17 @@ class ArxivApiPort(Protocol):
         """Discover recent arXiv papers in category sorted by submission date."""
         ...
 
+    def discover_by_category_window(
+        self,
+        category: str,
+        start_date: str,
+        end_date: str,
+        max_results: int = 200,
+        start: int = 0,
+    ) -> list[PaperMetadata]:
+        """Discover papers in a category within a YYYYMMDDHHMM submittedDate window."""
+        ...
+
     def fetch_metadata_batch(
         self,
         arxiv_ids: list[str],

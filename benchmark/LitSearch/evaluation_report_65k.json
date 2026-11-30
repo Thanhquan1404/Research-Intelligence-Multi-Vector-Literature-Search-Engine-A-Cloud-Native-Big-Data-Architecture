@@ -1,0 +1,162 @@
+{
+  "benchmark": "princeton-nlp/LitSearch@65k",
+  "generated_at_utc": "2026-11-29T19:30:27.079511+00:00",
+  "golden_dataset_path": "benchmark/LitSearch/golden_dataset.json",
+  "golden_queries_total": 597,
+  "retrieval": {
+    "queries_evaluated": 597,
+    "recall_at_k": {
+      "recall@5": 0.3667,
+      "recall@10": 0.4345,
+      "recall@25": 0.5152,
+      "recall@50": 0.583,
+      "recall@100": 0.5951
+    },
+    "hit_rate_at_k": {
+      "hit@5": 0.3786,
+      "hit@10": 0.4456,
+      "hit@25": 0.526,
+      "hit@50": 0.593,
+      "hit@100": 0.6047
+    },
+    "mrr_at_10": 0.2648,
+    "by_query_set": {
+      "inline_acl": {
+        "count": 98,
+        "recall_at_k": {
+          "recall@5": 0.2847,
+          "recall@10": 0.402,
+          "recall@25": 0.5262,
+          "recall@50": 0.5517,
+          "recall@100": 0.5537
+        },
+        "mrr_at_10": 0.21
+      },
+      "inline_nonacl": {
+        "count": 253,
+        "recall_at_k": {
+          "recall@5": 0.3557,
+          "recall@10": 0.415,
+          "recall@25": 0.4783,
+          "recall@50": 0.5692,
+          "recall@100": 0.5771
+        },
+        "mrr_at_10": 0.266
+      },
+      "manual_acl": {
+        "count": 155,
+        "recall_at_k": {
+          "recall@5": 0.4129,
+          "recall@10": 0.471,
+          "recall@25": 0.5484,
+          "recall@50": 0.6194,
+          "recall@100": 0.6323
+        },
+        "mrr_at_10": 0.2714
+      },
+      "manual_iclr": {
+        "count": 91,
+        "recall_at_k": {
+          "recall@5": 0.4066,
+          "recall@10": 0.4615,
+          "recall@25": 0.5495,
+          "recall@50": 0.5934,
+          "recall@100": 0.6264
+        },
+        "mrr_at_10": 0.3095
+      }
+    },
+    "latency_ms": {
+      "query_embedding_ms": {
+        "mean_ms": 114.53,
+        "p50_ms": 110.57,
+        "p90_ms": 131.44,
+        "p95_ms": 134.03,
+        "p99_ms": 138.48
+      },
+      "dense_retrieval_ms": {
+        "mean_ms": 328.11,
+        "p50_ms": 317.72,
+        "p90_ms": 388.46,
+        "p95_ms": 415.86,
+        "p99_ms": 457.35
+      },
+      "sparse_retrieval_ms": {
+        "mean_ms": 86.23,
+        "p50_ms": 84.02,
+        "p90_ms": 99.24,
+        "p95_ms": 105.67,
+        "p99_ms": 124.77
+      },
+      "rrf_fusion_ms": {
+        "mean_ms": 0.16,
+        "p50_ms": 0.13,
+        "p90_ms": 0.26,
+        "p95_ms": 0.27,
+        "p99_ms": 0.32
+      },
+      "cross_encoder_ms": {
+        "mean_ms": 839.75,
+        "p50_ms": 823.62,
+        "p90_ms": 1073.26,
+        "p95_ms": 1137.38,
+        "p99_ms": 1441.68
+      },
+      "total_ms": {
+        "mean_ms": 1369.03,
+        "p50_ms": 1358.63,
+        "p90_ms": 1606.82,
+        "p95_ms": 1666.39,
+        "p99_ms": 1970.99
+      }
+    }
+  },
+  "storage": {
+    "before": {
+      "captured_at_utc": "2026-11-29T19:15:50.792128+00:00",
+      "raw_pdf_bucket": {
+        "name": "raw-arxiv-pdfs",
+        "bytes": 5078083543,
+        "object_count": 1000,
+        "last_ingested_at": "2026-11-29T16:17:58.959Z"
+      },
+      "parquet_lake_bucket": {
+        "name": "arxiv-parquet-lake",
+        "bytes": 0,
+        "object_count": 0,
+        "last_ingested_at": null
+      },
+      "pgvector_store": {
+        "embeddings_rows": 65183,
+        "embeddings_bytes": 75743232,
+        "chunks_rows": 1132,
+        "chunks_bytes": 1540096,
+        "indexes_bytes": 644743168,
+        "total_bytes": 1335517184
+      }
+    },
+    "after": {
+      "captured_at_utc": "2026-11-29T19:29:32.120235+00:00",
+      "raw_pdf_bucket": {
+        "name": "raw-arxiv-pdfs",
+        "bytes": 5078083543,
+        "object_count": 1000,
+        "last_ingested_at": "2026-11-29T16:17:58.959Z"
+      },
+      "parquet_lake_bucket": {
+        "name": "arxiv-parquet-lake",
+        "bytes": 0,
+        "object_count": 0,
+        "last_ingested_at": null
+      },
+      "pgvector_store": {
+        "embeddings_rows": 65183,
+        "embeddings_bytes": 75743232,
+        "chunks_rows": 1132,
+        "chunks_bytes": 1540096,
+        "indexes_bytes": 644743168,
+        "total_bytes": 1335517184
+      }
+    }
+  }
+}

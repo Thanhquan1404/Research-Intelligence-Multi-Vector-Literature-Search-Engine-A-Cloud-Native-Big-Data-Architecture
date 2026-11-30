@@ -47,19 +47,28 @@ class MinioS3StorageTelemetryAdapter(MinioStorageTelemetryPort):
         )
         self._timeout = timeout_seconds
 
-    def _execute_s3_get(self, path: str, canonical_query: str = "") -> bytes:
-        """Execute SigV4 authenticated S3 GET request auto-synchronizing with server Date."""
+    def _fetch_server_clock_offset(self) -> datetime.timedelta:
+        """Measure server-vs-local UTC delta once to avoid redundant HEAD calls during pagination."""
         health_url = f"{self._protocol}://{self._host}/minio/health/live"
         head_req = urllib.request.Request(health_url, method="HEAD")
         with urllib.request.urlopen(head_req, timeout=self._timeout) as resp:
             server_date_str = resp.headers.get("Date")
+        if not server_date_str:
+            return datetime.timedelta(0)
+        server_dt = datetime.datetime.strptime(server_date_str, "%a, %d %b %Y %H:%M:%S GMT").replace(
+            tzinfo=datetime.timezone.utc
+        )
+        return server_dt - datetime.datetime.now(datetime.timezone.utc)
 
-        if server_date_str:
-            server_dt = datetime.datetime.strptime(
-                server_date_str, "%a, %d %b %Y %H:%M:%S GMT"
-            )
-        else:
-            server_dt = datetime.datetime.now(datetime.timezone.utc)
+    def _execute_s3_get(
+        self,
+        path: str,
+        canonical_query: str = "",
+        clock_offset: datetime.timedelta | None = None,
+    ) -> bytes:
+        """Execute SigV4 authenticated S3 GET request auto-synchronizing with server Date."""
+        offset = clock_offset if clock_offset is not None else self._fetch_server_clock_offset()
+        server_dt = datetime.datetime.now(datetime.timezone.utc) + offset
 
         amz_date = server_dt.strftime("%Y%m%dT%H%M%SZ")
         date_stamp = server_dt.strftime("%Y%m%d")
@@ -118,10 +127,15 @@ class MinioS3StorageTelemetryAdapter(MinioStorageTelemetryPort):
             object_count = 0
             latest_iso: str | None = None
             marker = ""
+            clock_offset = self._fetch_server_clock_offset()
 
             while True:
                 query = f"marker={urllib.parse.quote(marker, safe='')}" if marker else ""
-                content = self._execute_s3_get(f"/{bucket_name}/", canonical_query=query)
+                content = self._execute_s3_get(
+                    f"/{bucket_name}/",
+                    canonical_query=query,
+                    clock_offset=clock_offset,
+                )
                 root = ET.fromstring(content)
                 contents = root.findall("s3:Contents", ns)
 

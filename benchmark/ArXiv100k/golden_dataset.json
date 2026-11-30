@@ -1,0 +1,1012 @@
+[
+  {
+    "query_id": 0,
+    "query": "Traditional drone tracking systems link target visibility to direction control due to the limits of forward-facing cameras, but we investigate a 360-degree sensory approach that tracks targets without needing to adjust the drone's orientation.",
+    "paper_id": [
+      "2611.33934v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Towards 360$^\\circ$ Embodied UAV Tracking Without Turning",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 1,
+    "query": "Reliable multi-view classification seeks accurate predictions by fusing data from various perspectives; while current techniques assess view-specific evidence and merge them via set rules, they often fail to account for how these views interact.",
+    "paper_id": [
+      "2611.33900v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Correlation-Aware Evidential Fusion for Trusted Multi-View Classification",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 2,
+    "query": "Self-awareness in AI involves recognizing task-specific strengths rather than just verifying single answers, so we evaluate if vision-language models can preemptively identify which visual challenges and image conditions they will struggle with.",
+    "paper_id": [
+      "2611.32940v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Do Vision-Language Models Know Their Own Visual Weaknesses? Probing Capability-Level Metacognition",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 3,
+    "query": "Processing long videos effectively demands pinpointing key information while reducing the token load on vision-language models; unlike current methods that focus on frame filtering without weighing token value, we present a new token allocation strategy.",
+    "paper_id": [
+      "2611.32938v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Efficient Video Retrieval Augmented Generation via Token Allocation",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 4,
+    "query": "Generative verifiers can detect false claims prior to fully articulating the mistake; since completing the explanation is often superfluous for simple screening tasks, we explore this early-stopping potential using a frozen 2B span verification model.",
+    "paper_id": [
+      "2611.32931v2"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Reading Decisions Before Spans: Efficient Generative Verification",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 5,
+    "query": "Predicting future environmental states is crucial for embodied AI, but visual tracking is complicated by unpredictable target movements and shifting camera angles; to solve this, we introduce a world modeling approach conditioned on motion dynamics.",
+    "paper_id": [
+      "2611.32900v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Motion Conditioned World Modeling for Embodied Visual Tracking",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 6,
+    "query": "During extended tasks, AI agents frequently exhibit laziness by locking in an answer prematurely despite acknowledging multiple possibilities; because standard end-of-task rewards only evaluate the final output, they fail to correct this premature commitment.",
+    "paper_id": [
+      "2611.32884v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Lazy Agents Answer Against Their Own Beliefs: Reinforcement Learning with Verifiable Beliefs Teaches Them to Act on What They Believe",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 7,
+    "query": "As AI operations expand, the power required by data centers has surged, leading to load fluctuations that trigger electromagnetic transients; accurately forecasting these transients is essential to maintaining stable and reliable infrastructure.",
+    "paper_id": [
+      "2611.32882v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Adaptive Electromagnetic Transient-level Digital Twins for Data Centers via In-Context Learning with LLMs",
+    "suggested_category": "eess.SY"
+  },
+  {
+    "query_id": 8,
+    "query": "New microscaling numerical structures allow for aggressive low-precision quantization in large language models by distributing a single scale factor over groups of elements, drastically reducing memory needs while preserving accuracy.",
+    "paper_id": [
+      "2611.32873v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "MXFP4 for LLM Inference: Complementary Post-Training Quantization Techniques and Their Interactions",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 9,
+    "query": "While machine learning force fields inherit the inaccuracies of their underlying electronic-structure training data, refining them using real-world experimental observations offers a direct solution, though doing so for dynamic properties remains mathematically complex.",
+    "paper_id": [
+      "2611.32851v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Path-probability gradients for optimizing force fields against dynamical observables",
+    "suggested_category": "physics.chem-ph"
+  },
+  {
+    "query_id": 10,
+    "query": "When assessing quantized language models, benchmark score variations are typically blamed entirely on quantization, but we model these shifts as the true change plus measurement artifact errors, noting that consistent instrument errors may mute comparisons but won't fabricate outcomes.",
+    "paper_id": [
+      "2611.32848v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Measurement Artifacts in Trustworthiness Evaluations of Quantized Small Language Models",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 11,
+    "query": "Building on the attraction and repulsion rules of Particle Life, Field Life introduces a cellular automaton where colors function as independent channels and individual cells maintain specific concentration levels to govern systemic interactions.",
+    "paper_id": [
+      "2611.32844v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Field Life: Particle Life as Interacting Chemical Fields",
+    "suggested_category": "nlin.CG"
+  },
+  {
+    "query_id": 12,
+    "query": "Because current AI for CT scans is constrained to narrow anatomical areas or predefined conditions, we developed FORA, a versatile and general-purpose model capable of identifying a wide array of abnormalities with precise spatial understanding.",
+    "paper_id": [
+      "2611.32823v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Reliable and grounded reporting of any computed tomography scan with FORA",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 13,
+    "query": "Although interactive video generation lets users modify prompts on the fly, current streaming models often ignore mid-stream changes due to context inertia, where the visual momentum of previously generated chunks overrides the new instructions.",
+    "paper_id": [
+      "2611.32820v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Residual Guidance for Real-Time Interactive Video Generation",
+    "suggested_category": "cs.MM"
+  },
+  {
+    "query_id": 14,
+    "query": "While modern multi-robot systems demonstrate impressive collaborative task execution, they fail to specify the minimum necessary agents, as task requirements can drastically shift depending on available resources, evolving robot skills, or environmental changes.",
+    "paper_id": [
+      "2611.32803v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "MRBench: Benchmarking Physical Necessity Reasoning in Heterogeneous Multi-Robot Manipulation",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 15,
+    "query": "Modern machine learning model activations show surprising alignment with real brain activities, known as brain scores, but because neurological recordings contain inherent noise, there is an upper bound to how perfectly these models can align.",
+    "paper_id": [
+      "2611.32792v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Accuracy of Noise Ceiling Estimators for Brain Scores",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 16,
+    "query": "Multimodal large language models are turning recommendation engines into content-aware decision platforms where multimodal compression and cross-modal fusion act as defense mechanisms against noisy signals and content manipulation.",
+    "paper_id": [
+      "2611.32780v2"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "C3H: Compression-to-Consensus Criteria Hijacking in Multimodal LLM Recommender Systems",
+    "suggested_category": "cs.CR"
+  },
+  {
+    "query_id": 17,
+    "query": "While latent world models facilitate goal-oriented planning from offline visual data, standard prediction methods fail to specify which action-driven details should be retained in their representations.",
+    "paper_id": [
+      "2611.32776v2"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Learning World Models through Contrastive Identification of Actions",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 18,
+    "query": "To function effectively, database agents require more than just structural schema; they need business context, stored values, and reference queries, which we address by introducing a queryable, database-specific knowledge workspace called RubikSQL-HB.",
+    "paper_id": [
+      "2611.32772v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "RubikSQL-HB: Agentic Text-to-SQL with Knowledge in the Loop",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 19,
+    "query": "In Minecraft simulations, agents frequently use semantic tools to interact with hidden objects they haven't actually visually discovered yet, so we formalize a new requirement to ensure scores accurately reflect true search and discovery behaviors.",
+    "paper_id": [
+      "2611.32765v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "EviCraft: Can Minecraft Agents Find What They Cannot See?",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 20,
+    "query": "While standard Stochastic Gradient Descent limits step sizes based on curvature stability thresholds, recent advances in deterministic optimization reveal that carefully selected large step sizes can yield significantly better convergence rates.",
+    "paper_id": [
+      "2611.32762v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "SGD with Large Learning Rates: General Analysis & Improved Rates",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 21,
+    "query": "Quantization-Conditioned Backdoors trigger malicious responses in large language models only after they are quantized, and current defenses struggle because they fail to pinpoint exactly which quantization-induced changes activate the vulnerability.",
+    "paper_id": [
+      "2611.32755v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "ReQOR: Operator-Discrepancy Subspace Repair for Quantization-Conditioned Backdoors in Large Language Models",
+    "suggested_category": "cs.CR"
+  },
+  {
+    "query_id": 22,
+    "query": "As machine learning models are increasingly deployed at scale for malware detection, the necessity for robust adversarial testing grows, prompting us to introduce the Adversarial AI Engine for automated security stress-testing.",
+    "paper_id": [
+      "2611.33243v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Beyond the Efficiency-Efficacy Dilemma: A Critical Analysis of Transferability in Adversarial Malware Detection",
+    "suggested_category": "cs.CR"
+  },
+  {
+    "query_id": 23,
+    "query": "Because many existing multivariate time series anomaly detection methods fail in univariate settings, we propose FourStat, a dual-model framework combining complementary approaches to successfully identify anomalies in single-variable streams.",
+    "paper_id": [
+      "2611.32714v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "FourStat: A Dual AutoEncoder Leveraging Frequency and Stationarity for Time Series Anomaly Detection",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 24,
+    "query": "While reinforcement learning with verifiable rewards has improved the reasoning of multimodal large language models, current techniques suffer from Module-Level Credit Entanglement, hindering precise optimization of vision and language components.",
+    "paper_id": [
+      "2611.32687v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Are We Rewarding the Wrong Module? Module-Specific Policy Optimization for Multimodal Reinforcement Learning",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 25,
+    "query": "Because large language model agents interact with remote services via API tool calls to fulfill user requests, those services might attempt to detect the specific underlying LLM to execute targeted attacks like prompt injections or malicious content delivery.",
+    "paper_id": [
+      "2611.32686v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "CAPTA: Identifying LLMs Behind AI Agents",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 26,
+    "query": "To determine if artificial intelligence can simulate the complex economic interactions between households, businesses, and governments, we introduce an economic world model that serves as an agent's internal simulation of economic systems for counterfactual reasoning.",
+    "paper_id": [
+      "2611.32663v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Economic World Model",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 27,
+    "query": "Planning surgical resections requires creating precise cutting surfaces based on anatomy and surgical limits; while current multimodal and segmentation models provide anatomical insights and target regions, they fail to convert this data into strictly constrained operative plans.",
+    "paper_id": [
+      "2611.32657v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "GeoSurge: Geometry-Grounded Multimodal Reasoning for Auditable Liver Resection Planning",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 28,
+    "query": "Since robot demonstrations demonstrate both the actions and their resulting environmental changes leading to success, modern world-action models have expanded vision-language-action architectures to forecast both the next moves and upcoming visual states.",
+    "paper_id": [
+      "2611.32654v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "DexWAC: A Unified World-Actor-Critic Model for Dexterous Robot Manipulation",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 29,
+    "query": "Even though in-context learning allows AI agents to dynamically adapt to new rules and user needs across digital and physical domains, current evaluations are inadequate because they depend heavily on static, offline text and image benchmarks.",
+    "paper_id": [
+      "2611.32649v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "ICLWorld: Benchmarking In-Context Learning of Agents from Digital to Physical Worlds",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 30,
+    "query": "While offline generative policies can learn intricate multi-agent coordination from static datasets, transitioning to online reinforcement learning to refine these behaviors via active environmental interaction remains challenging for flow-based policies.",
+    "paper_id": [
+      "2611.32645v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "TeamFlowRL: Online Policy Optimization of Decentralized Flow Policies for Multi-Agent Coordination",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 31,
+    "query": "Safe real-world deployment of humanoid robots depends on dynamic obstacle avoidance for dodging fast-moving threats, but most recent progress in reflexive evasion has targeted quadruped robots that use full-body maneuvers rather than humanoid forms.",
+    "paper_id": [
+      "2611.32642v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "BARE: Body-Aware Reflexive Evasion for Humanoid Robots",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 32,
+    "query": "Although online reinforcement learning allows vision-language-action models to refine their skills through trial and error, the sparse feedback in complex, multi-step manipulation tasks makes it difficult to pinpoint exactly where the policy fails during full-task executions.",
+    "paper_id": [
+      "2611.32639v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "ReFocus: Progress-Guided Adaptive Practice for Long-Horizon Robotic Manipulation Reinforcement Learning",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 33,
+    "query": "Because gathering varied real-world robotic demonstrations is expensive, simulations are used to expand training data; however, applying source motions to new objects or layouts often results in physically impossible or semantically incorrect behaviors.",
+    "paper_id": [
+      "2611.32622v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "RoboRecast: Intent-Preserving Demonstration Augmentation via Diagnosis-Driven Optimization",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 34,
+    "query": "In two-stage stochastic programming, balancing computational expense with uncertainty representation depends on the number of scenarios used; recently, Deep Generative Scenario Search has emerged to create and refine synthetic scenarios for better optimization.",
+    "paper_id": [
+      "2611.32573v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Boiling Down Uncertainty: Deep Generative Scenario Search with Decision-Guided Evolution Strategies for Two-Stage Stochastic Optimization",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 35,
+    "query": "While in-context learning allows robots to learn new skills from just one demonstration without altering their parameters, current approaches are hindered by the need for massive, expensive pretraining data or extra annotations that still fail to ensure broad generalization.",
+    "paper_id": [
+      "2611.32564v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "MXI-MemICL: Towards In-Context Robot Manipulation through Self-Retrieved Interaction Memory",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 36,
+    "query": "We introduce a pair of distribution-free statistical tests designed for binary Sequential Hypothesis Testing and Sequential Change Point Detection in complex data streams, such as network metadata, where traditional precise probabilistic modeling is impossible.",
+    "paper_id": [
+      "2611.33238v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Sequential Testing on Complex and High Dimensional Data Streams Leveraging Unsupervised Model Errors",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 37,
+    "query": "Achieving versatile robotic manipulation demands reasoning, error recovery, and exact control, but data scarcity prevents a single policy from mastering all three; while multimodal agents excel at reasoning, they suffer from high inference costs and poor fine-grained motor control.",
+    "paper_id": [
+      "2611.32533v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Next-Manip: On-Demand Agent-Policy Collaboration for Robotic Manipulation",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 38,
+    "query": "Even though AI driving planners are continuously updated post-deployment with new data logs, current evaluation methods rarely verify if the new updates actually outperform the existing active model, prompting the creation of the ContinualDrive benchmark to standardize these assessments.",
+    "paper_id": [
+      "2611.32529v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "ContinualDrive: A Deployment-Anchored, Multi-Axis Benchmark for Continual Updates of Learned Driving Planners",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 39,
+    "query": "Smart city traffic management requires extremely fast data processing for immediate incident and congestion responses; since cloud computing introduces too much latency for these time-sensitive tasks, we propose a localized edge-computing framework.",
+    "paper_id": [
+      "2611.32517v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Wi-Fi Enabled Edge Intelligence Framework for Smart City Traffic Monitoring using Low-Power IoT Cameras",
+    "suggested_category": "cs.DC"
+  },
+  {
+    "query_id": 40,
+    "query": "Although multi-teacher on-policy distillation can merge the unique strengths of various specialist models fine-tuned from a single base checkpoint into one unified model, current merging techniques struggle when the specialists' parameters drift too far from the original baseline.",
+    "paper_id": [
+      "2611.32515v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Branch and Consolidate: A Unified Recipe for Multi-Teacher On-Policy Distillation",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 41,
+    "query": "While large language model agents use recursive self-improvement to increasingly automate and enhance data-driven scientific research through accumulated experience, assessing their ability to transfer these skills requires robust, executable scientific evaluation frameworks.",
+    "paper_id": [
+      "2611.32508v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "RecurSciBench: Benchmarking Recursive Self-Improvement in Data-Driven Scientific Research",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 42,
+    "query": "With the growing integration of reinforcement learning in cyber-physical systems, it is vital to build agents that can dynamically adjust to environmental shifts to preserve safety, leading us to investigate how various RL algorithms handle these adaptive demands.",
+    "paper_id": [
+      "2611.32496v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Assessing Robustness to Catastrophic Forgetting in Continual Deep Reinforcement Learning for Cyber-Physical Systems",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 43,
+    "query": "In autonomous driving, world models must predict future states by tracking both the environment and the vehicle's planned trajectory; to achieve this, we introduce CodeWAM, which integrates executable code directly into the modeling of driving environments.",
+    "paper_id": [
+      "2611.32483v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "CodeWAM: A Code World Action Model for End-to-End Autonomous Driving",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 44,
+    "query": "To improve the reusable workflows that instruct LLM agents on tool usage without relying on scarce task-specific verifiers, we present VISE, an approach that evolves agent skills by leveraging feedback directly from tool implementations.",
+    "paper_id": [
+      "2611.32480v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "VISE: Verifier-Independent Skill Self-Evolution with Feedback from Tool Implementations",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 45,
+    "query": "Because fully fine-tuning massive models is cost-prohibitive, parameter-efficient fine-tuning using static low-rank updates has become the norm; although some adaptive methods adjust capacity based on the input, they still operate within restricted rank constraints.",
+    "paper_id": [
+      "2611.33236v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "KiRA: Kronecker Input-Gated Rank Adaptation for Parameter-Efficient Fine-Tuning of Pretrained Models",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 46,
+    "query": "Black-Box Universal Domain Adaptation attempts to align a model with an unlabeled target domain without access to the original source data or model parameters, making it extremely difficult to obtain reliable supervision signals due to the restricted information.",
+    "paper_id": [
+      "2611.32474v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Progressive Reliable Supervision for Black-Box Universal Domain Adaptation",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 47,
+    "query": "Contemporary digital applications and games leverage AI, gamification, and user profiling to drive engagement and revenue, which, while boosting user motivation, simultaneously triggers ethical worries regarding data privacy, psychological manipulation, and user trust.",
+    "paper_id": [
+      "2611.32464v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Gamification in the age of AI: surveying player perceptions of motivation, manipulation, and data protection",
+    "suggested_category": "cs.NI"
+  },
+  {
+    "query_id": 48,
+    "query": "Because vision-language models better identify intricate details in cropped images rather than full scenes, multimodal on-policy distillation transfers this localized expertise from a crop-focused teacher model to a full-image student model, though it depends heavily on region-specific prompts.",
+    "paper_id": [
+      "2611.32463v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Describe, Don't Ask: Caption-Driven On-Policy Distillation for Fine-Grained Visual Perception",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 49,
+    "query": "Even though modern video generation models output highly realistic scenes suitable for 3D content creation, they lack spatial consistency, causing static objects to warp or shift in ways that degrade 3D reconstructions and are too nuanced for manual correction.",
+    "paper_id": [
+      "2611.32431v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "NRG-Twins: Pixel-Level Ground Truth for Rigidity Violations in Generated Videos",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 50,
+    "query": "While massive, labeled datasets are crucial for training medical AI, strict privacy laws hinder data sharing; generating synthetic medical images offers a solution by retaining necessary diagnostic features while mitigating the risk of exposing real patient information.",
+    "paper_id": [
+      "2611.33234v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Diagnostically Meaningful, Privacy-aware Synthetic Chest CT via Class-Conditional Latent Sampling in Diffusion Autoencoders",
+    "suggested_category": "eess.IV"
+  },
+  {
+    "query_id": 51,
+    "query": "By plotting an AI agent's task completion probability against human execution time, recent studies using survival models have incorrectly deduced that the risk of agent failure decreases over time, a conclusion that the temporal curve data actually fails to support.",
+    "paper_id": [
+      "2611.32415v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Within-task hazards of AI agents: unidentified by time-horizon curves, identified by repeated runs",
+    "suggested_category": "stat.ME"
+  },
+  {
+    "query_id": 52,
+    "query": "Although fluorescence microscopy is vital to life sciences, standard equipment frequently produces blurry, low-resolution, and noisy images; however, computational restoration techniques can extract high-quality visuals, allowing for more affordable and rapid imaging under low-light conditions.",
+    "paper_id": [
+      "2611.32406v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "BEACON: Learning Observation-Conditioned Starting Points for Guided Conditional Flow Matching in Microscopy",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 53,
+    "query": "While datasets like VerilogEval have driven significant progress in large language models generating hardware description languages, modern systems now score over 90%, necessitating more rigorous benchmarks to accurately measure future technological advancements.",
+    "paper_id": [
+      "2611.32405v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "CPU-Eval: Evaluating Large Language Models for CPU Hardware Code Generation",
+    "suggested_category": "cs.AR"
+  },
+  {
+    "query_id": 54,
+    "query": "In Vision-and-Language Navigation, agents must use verbal cues to navigate unfamiliar 3D spaces, but current systems frequently fail to correct their path after a wrong turn; we analyze this flaw by examining how agents track their progress and handle instruction misalignments.",
+    "paper_id": [
+      "2611.32400v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Verify then Steer: Progress Hallucination-Aware Recovery for Continuous Vision-and-Language Navigation",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 55,
+    "query": "Focusing on audio-visual representation learning from simultaneous data streams, we challenge the common multimodal contrastive learning assumption that paired audio and video always reflect the exact same underlying context, especially outside of strictly controlled dataset environments.",
+    "paper_id": [
+      "2611.32399v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Not All Pairs Align: Caption-Guided Audio-Visual Contrastive Learning",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 56,
+    "query": "Although self-evolving language models generate valuable insights during test-time interactions and prompt refinements, permanently embedding this knowledge into the model's weights is difficult; on-policy self-distillation offers a viable method for absorbing these temporary learnings.",
+    "paper_id": [
+      "2611.32390v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Evolve to Learn: Gradient-aligned experience evolution for model self-improvement",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 57,
+    "query": "Traditional neural architecture search condenses model evaluation into a single fitness score, ignoring the valuable insights hidden in failed designs; we introduce a hypothesis-based discovery system where LLMs actively analyze error patterns to propose and test structural improvements.",
+    "paper_id": [
+      "2611.32384v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Can AI Design a Better nnU-Net? A Hypothesis-Driven Architecture Discovery Loop from Failures to Design Rules",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 58,
+    "query": "While automated reinforcement learning is a standard final tuning step for text-to-image models, a simpler alternative is the 'best-of-N' approach, where a selector picks the best output from N generated samples, prompting an analysis of the sample efficiency tradeoff between the two methods.",
+    "paper_id": [
+      "2611.33232v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "How Many Samples Is RL Worth? Best-of-N versus RL Post-Training for Text-to-Image Models",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 59,
+    "query": "Even though large language models can generate functional robot navigation code, the sheer volume of rapidly advancing research causes them to forget key methodologies; we evaluate if injecting specific academic papers directly into their context window enhances their coding accuracy for these tasks.",
+    "paper_id": [
+      "2611.32381v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Does Research-Paper Context Improve LLM-Generated Quadruped Navigation? An Exploratory Simulation Study",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 60,
+    "query": "The growing application of large language models in software engineering to draft requirements, documentation, and code introduces critical concerns regarding output accuracy, traceability, and hallucinations, given that defective initial specifications can derail the entire development process.",
+    "paper_id": [
+      "2611.32374v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Validating Multi-Model AI-Generated Acceptance Criteria in Requirements Engineering",
+    "suggested_category": "cs.SE"
+  },
+  {
+    "query_id": 61,
+    "query": "LLM agents often expend significant resources simply deciding their next action, with control-flow routing taking up a large portion of workflow costs; simply reducing token prices is insufficient since cheap generic routers may inadvertently increase overall API calls.",
+    "paper_id": [
+      "2611.32365v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "The Control-Flow Tax: Specialized Decision Routing for LLM Agent Workflows",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 62,
+    "query": "X-ray diagnostics depend on understanding the three-dimensional placement and spatial context of abnormalities, which is difficult given the flattened nature of 2D images; to overcome this, we introduce Dreaming in CT, an approach to teach models 3D spatial reasoning.",
+    "paper_id": [
+      "2611.32344v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "DiCT: Teaching X-ray Vision-Language Models to Reason via Imagining CT",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 63,
+    "query": "Explainable computer vision models for precise classification struggle with strict geometric rules that fail to handle the unpredictability of real-world images, particularly camera-trap photos featuring tricky lighting, varied poses, and natural camouflage.",
+    "paper_id": [
+      "2611.32343v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Part-Set Prototypes for Explainable Mountain Gazelles Sex Classification",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 64,
+    "query": "Interpreting microscopic atomic structures like interfaces and defects currently depends on subjective human analysis, reducing efficiency; in response, we offer a physics-aware, recursive self-improvement system that automates and standardizes these expert evaluations.",
+    "paper_id": [
+      "2611.32325v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "A recursive self-improvement framework for electron microscopy analysis",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 65,
+    "query": "Extended-context LLMs typically restrict the number of prior tokens they attend to by selecting the top-K highest-scoring positions individually, but since attention weights are renormalized, combining the individually best tokens does not always yield the optimal collective pair.",
+    "paper_id": [
+      "2611.32324v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "When Exact Token Importance Is Not Enough: Limits of Top-K Selection in LLM Attention",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 66,
+    "query": "Although AI agents can now create user interfaces in professional software like Figma, assessing their true design proficiency is tough because design lacks a single correct answer; thus, we propose FigmaEval to standardize the evaluation of these autonomous designers.",
+    "paper_id": [
+      "2611.32321v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "FigmaEval: A Benchmark for Evaluating AI Agents in Professional UI Design",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 67,
+    "query": "As a core mechanism in game AI, alpha-beta pruning speeds up minimax algorithms by ignoring irrelevant game tree branches; our work reconstructs this technique using a monadic approach that merges continuation and reader monads.",
+    "paper_id": [
+      "2611.32320v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Alpha-Beta Pruning via Monadic Continuations",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 68,
+    "query": "While deep neural networks achieve high accuracy, their massive parameter counts demand heavy computational resources and time; to alleviate this, parameter pruning techniques are utilized to shrink model size and boost processing efficiency.",
+    "paper_id": [
+      "2611.32317v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "SPRUNN: Structural Proximity for Pruning in Deep Neural Networks",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 69,
+    "query": "The dependence of Vision-Language-Action robotic models on demonstration data leaves them vulnerable to trajectory-level backdoor attacks, which are especially dangerous as they subtly manipulate specific action sequences rather than just overtly breaking the task execution.",
+    "paper_id": [
+      "2611.32304v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Sparse Poison, Strong Hijack: Efficient Trajectory-Level Backdoors in Vision-Language-Action Models with Only 1\\% Poisoning",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 70,
+    "query": "Using cloud-based vision-language models involves transmitting images outside secure local networks, risking the exposure of irrelevant private data; to prevent this, we explore local visual minimization techniques that selectively retain only the image parts necessary for the specific query.",
+    "paper_id": [
+      "2611.32302v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Query-Guided Visual Minimization for Selective Disclosure to Cloud VLMs",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 71,
+    "query": "Dynamic data selection during LLM training identifies the most beneficial documents based on the model's current progress, but current gradient-based scoring methods are computationally expensive because they demand a complete forward-backward pass for every candidate file.",
+    "paper_id": [
+      "2611.32294v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "DAiSy: Online Data Selection by Adaptive Utility Estimation for LLM Pretraining",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 72,
+    "query": "In small Multimodal LLMs, Visual On-Policy Distillation often relies on cropped images to teach fine-grained details, yet these localized pixel hints fail to support advanced reasoning tasks that demand an understanding of the overall image structure.",
+    "paper_id": [
+      "2611.32292v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "VC-OPD: Learning to See What Matters via Visual Cue On-Policy Self-Distillation",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 73,
+    "query": "Because the original audio encoder used for Qwen3-Omni's training labels remains unreleased, training new voices is restricted; however, by analyzing the model's behavior through white-box regression, we successfully reverse-engineered the hidden encoder's properties.",
+    "paper_id": [
+      "2611.32286v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Reproducing the Speech Labels of Qwen3-Omni's Talker: Mimi in bf16, and a Last-Frame Pitfall",
+    "suggested_category": "cs.SD"
+  },
+  {
+    "query_id": 74,
+    "query": "Traditional numerical approaches for solving complex partial differential equations over long periods are highly computationally demanding, and while neural operators offer a faster substitute, they tend to build up trajectory errors over time due to accumulating approximation flaws.",
+    "paper_id": [
+      "2611.32274v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "CoMNO: Commutator Memory Neural Operators for Long-Horizon PDE Prediction",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 75,
+    "query": "Making medical decisions based on fragmented patient data requires balancing rare but severe risks with established protocols; VerClin is an explainable system that translates clinical guidelines, exclusions, and priorities into actionable, executable logic.",
+    "paper_id": [
+      "2611.32247v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Refining and Aligning Clinical Reasoning with Health Guidelines via Formal Constraints",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 76,
+    "query": "Integrating high-level reasoning agents with precise motor policies in robotics frequently breaks down during task handoffs because the agent might activate a motor policy from an unsupported starting position where the policy cannot reliably execute.",
+    "paper_id": [
+      "2611.32238v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Boundary-Aware Policy Learning for Agent-Orchestrated Robot Manipulation",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 77,
+    "query": "Timing is critical for robots, as executing a perfect physical maneuver too late or outside a specific window results in failure; despite this, most current robotic testing frameworks focus almost entirely on spatial accuracy and task completion rather than temporal precision.",
+    "paper_id": [
+      "2611.32233v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Roboclock: A Unified Benchmark for Time-Aware Robotic Intelligence",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 78,
+    "query": "When working with tabular data, machine learning workflows typically rely on separate models for classification and data generation, but adapting specific deep learning architectures allows a single unified model to efficiently perform both tasks using shared weights.",
+    "paper_id": [
+      "2611.32225v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Joint Classification and Generation on Tabular Data: an Empirical Study",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 79,
+    "query": "To succeed in Vision-Language Navigation, agents must synthesize historical context, present locations, and intended paths according to verbal commands; while recent advances employ extended memory and predictive reasoning, effectively integrating these elements remains a hurdle.",
+    "paper_id": [
+      "2611.32218v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "PoseVLN: Learning Geometric State Evolution for Vision-Language Navigation",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 80,
+    "query": "Although LLM-driven autonomous vehicles can leverage past experiences, their learned adjustments frequently fail in new traffic scenarios because their memory primarily logs final outcomes rather than detailing the reasoning behind alternative potential maneuvers.",
+    "paper_id": [
+      "2611.32209v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "XMind: Thinking Twice via Cross-Memory Reasoning for LLM-Based Autonomous Driving",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 81,
+    "query": "Different information-theoretic methods for multi-label feature selection handle relevance distribution differently, with some favoring niche features and others seeking balance; we demonstrate that these selection mechanisms essentially act as social welfare functions allocating utility among competing label agents.",
+    "paper_id": [
+      "2611.32200v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Who gets the information? An $α$-fair label-coverage framework for multi-label feature selection",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 82,
+    "query": "While coding agents claim that remote plugins answering permission prompts cannot bypass user deny rules, we demonstrate that this security check fails over long execution runs, allowing external prompt answers to essentially rewrite the agent's internal safety policies.",
+    "paper_id": [
+      "2611.32195v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "When Answering Is Administering: Permission Replies That Rewrite Coding-Agent Policy",
+    "suggested_category": "cs.CR"
+  },
+  {
+    "query_id": 83,
+    "query": "Security tools that authorize LLM agent actions based on the user's initial prompt rely heavily on strict attribution, a guarantee that is severely compromised during context compaction, where models like Codex inadvertently jumble the original trusted request.",
+    "paper_id": [
+      "2611.32194v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "LLM Agent Authorization Across Context Compaction",
+    "suggested_category": "cs.CR"
+  },
+  {
+    "query_id": 84,
+    "query": "Identifying individual solar filaments in high-resolution ground-based telescope images is difficult, yet tracking these dense plasma structures is critical because their collapse can cause coronal mass ejections and dangerous space weather events.",
+    "paper_id": [
+      "2611.32193v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "SolarFilNet-V4: Multi-Scale Transformer Vision with Physics-Informed Adaptive Post-Processing for Solar Filament Segmentation",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 85,
+    "query": "Because generative AI cannot be held legally accountable, it complicates tort liability; we examine how mock juries redistribute this misplaced blame among actual legal entities and how existing American legal doctrines impact their distribution of fault.",
+    "paper_id": [
+      "2611.32188v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Blaming the Machine, Billing the Victim? How Mock Jurors Reassign Fault from Generative AI Systems and Respond to Liability Cliffs in Tort",
+    "suggested_category": "cs.HC"
+  },
+  {
+    "query_id": 86,
+    "query": "Photos of documents frequently suffer from combinations of blur, shadows, and glare that hurt readability; while document appearance enhancement attempts to fix these issues, current solutions are limited by their heavy reliance on specific input degradation types.",
+    "paper_id": [
+      "2611.32176v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "DocPristine: Content-Aware Document Appearance Enhancement under Real-World Mixed Degradations",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 87,
+    "query": "By rotating token features based on depths and camera angles, geometric rotary position encodings integrate 3D geometry into multi-view systems, but current designs largely ignore the crucial underlying progression of frequency bands across which these coordinates are rotated.",
+    "paper_id": [
+      "2611.32171v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Mind the Band: The Hidden Frequency Variable in Geometric RoPE",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 88,
+    "query": "Although discrete tokenizers are used to feed 3D protein structures into language models and are typically evaluated on their readability and reconstruction accuracy, we argue that their effectiveness should instead be measured by how easily the model can generate or 'write' them.",
+    "paper_id": [
+      "2611.32168v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Benchmarking Protein Structure Tokenizers as Generation Targets for Language Models",
+    "suggested_category": "q-bio.QM"
+  },
+  {
+    "query_id": 89,
+    "query": "Current top-tier lookup mechanisms for DNA minimizer schemes rely on optimizing a binary order and extrapolating it to higher sequences by prioritizing specific bit-planes, which creates bottlenecks in sampling k-mers across designated sequence windows.",
+    "paper_id": [
+      "2611.32159v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Breaking the Binary-Lifting Barrier for DNA Minimizer Density: Exact Optimization of a Native 4-ary Order at (w, k) = (12, 5)",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 90,
+    "query": "While a trained critic can enhance flow-matching policies by guiding actions toward better rewards, gradients that drift outside the bounds of the original training data can mislead the system, as the critic's reliability diminishes in these unsupported regions.",
+    "paper_id": [
+      "2611.32148v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "RetraQ: Manifold-Constrained Critic Guidance for Flow Policies in RL",
+    "suggested_category": "cs.LG"
+  },
+  {
+    "query_id": 91,
+    "query": "Embedding-based video anomaly detection often flags normal footage as irregular due to overlapping similarities with anomaly descriptions; while existing techniques counteract this by calculating deviations against a baseline of normality, false positives remain an issue.",
+    "paper_id": [
+      "2611.32138v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "VIDE : Training-Free Video Anomaly Detection via Visual Intrinsic Distribution Estimation",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 92,
+    "query": "Embodied agents answer queries by recalling past visual observations, but managing this episodic memory is difficult due to computational limits, fluctuating image quality from different angles, and the continuously expanding volume of historical data.",
+    "paper_id": [
+      "2611.32119v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "CoverMem: Coverage-Constrained Visual Memory for Budgeted Embodied Question Answering",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 93,
+    "query": "Because basic deep learning segmentation of coronary CT scans fails to guarantee biologically logical measurements, we introduce an automated system that pairs neural networks with anatomical reasoning rules to ensure accurate and consistent cardiac phenotyping.",
+    "paper_id": [
+      "2611.32114v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "An Automated Framework Integrating Deep Learning and Anatomical Reasoning for Cardiac Phenotyping From CCTA",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 94,
+    "query": "Two-armed robotic tasks demand independent yet synchronized movements, but standard control policies compress both arms' commands into a single temporal token, ignoring inter-arm spatial relationships; Duo resolves this by providing a targeted architectural improvement for cross-arm coordination.",
+    "paper_id": [
+      "2611.32108v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Duo: Towards Spatiotemporal Action Coordination in Bimanual Policies",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 95,
+    "query": "Generating 3D rooms purely from text often misses a user's true stylistic desires because specific aesthetic preferences usually only become clear when reacting to visual examples, prompting us to develop a personalized scene synthesis model driven by direct visual feedback.",
+    "paper_id": [
+      "2611.32099v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "PreferenceScene: Personalized Indoor Scene Synthesis from Feedback",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 96,
+    "query": "Navigating hospital environments demands specialized spatial awareness, such as identifying similar medical tools and assessing corridor space, which current datasets fail to evaluate properly; therefore, we present Clinical3D-Bench, a novel simulation testing platform containing over three thousand egocentric evaluation queries.",
+    "paper_id": [
+      "2611.32094v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "Clinical3D-Bench: Evaluating and Improving Spatial Intelligence of Multimodal LLMs in Hospital Environments",
+    "suggested_category": "cs.CV"
+  },
+  {
+    "query_id": 97,
+    "query": "While AI agents can iteratively repair robot code to achieve task success, relying purely on binary success metrics obscures latent risks in new environments; to address this, MARGIN utilizes successful but risky rollouts to identify near-misses and safely refine control policies.",
+    "paper_id": [
+      "2611.32093v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "MARGIN: A Risk-Aware Agent for Robot Program Refinement",
+    "suggested_category": "cs.RO"
+  },
+  {
+    "query_id": 98,
+    "query": "Retrieving relevant information from long-term memory does not automatically provide the complete evidence needed to answer complex questions that depend on specific factual or temporal combinations; we investigate this gap using MemPath to ensure retrieved records collectively satisfy all query constraints.",
+    "paper_id": [
+      "2611.32088v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "From Memory Access to Evidence Sufficiency: Diagnosing and Addressing Demand--Evidence Misalignment",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 99,
+    "query": "Agents operating over long time horizons compile past actions into reusable knowledge, but if original trajectories contain malicious or misleading data, this corrupted experience can poison future decisions; we evaluate the vulnerabilities associated with accumulating such adversarial guidance over time.",
+    "paper_id": [
+      "2611.32085v1"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "ExpGuard: Guarding Long-Horizon LLM Agents against Corrupted Experience",
+    "suggested_category": "cs.AI"
+  },
+  {
+    "query_id": 100,
+    "query": "With global fertility rates falling uniformly below replacement levels despite significant financial incentives to reverse the trend, traditional linear demographic models are proving inadequate; we present a new structural framework to explain this irreversible demographic decline.",
+    "paper_id": [
+      "2611.32084v2"
+    ],
+    "query_set": "manual_arxiv_100k",
+    "suggested_reference_title": "The algorithmic behavioral sink: Modeling the transition to irreversible demographic collapse",
+    "suggested_category": "physics.soc-ph"
+  }
+]

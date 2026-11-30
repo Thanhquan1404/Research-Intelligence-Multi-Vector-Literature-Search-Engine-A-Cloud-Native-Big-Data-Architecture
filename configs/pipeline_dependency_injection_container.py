@@ -44,6 +44,9 @@ from src.application.stations.arxiv_paper_vectorization_station import (
 from src.application.stations.arxiv_quality_audit_station import (
     ArxivQualityAuditStation,
 )
+from src.application.use_cases.run_arxiv_100k_scale_use_case import (
+    RunArxiv100kScaleUseCase,
+)
 from src.application.use_cases.run_arxiv_pipeline_use_case import (
     RunArxivPipelineUseCase,
 )
@@ -153,6 +156,9 @@ from src.infrastructure.adapters.minio_s3_storage_telemetry_adapter import (
 )
 from src.infrastructure.adapters.postgresql_storage_telemetry_adapter import (
     PostgresqlStorageTelemetryAdapter,
+)
+from src.infrastructure.adapters.ssh_vm_disk_capacity_probe_adapter import (
+    SshVmDiskCapacityProbeAdapter,
 )
 from src.infrastructure.adapters.minio_s3_transient_blob_storage_adapter import (
     MinioS3TransientBlobStorageAdapter,
@@ -728,5 +734,42 @@ class PipelineDependencyInjectionContainer:
             benchmark_dir=benchmark_dir,
             parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
             raw_pdf_bucket=self.minio_config.raw_staging_bucket,
+            batch_size=batch_size,
+        )
+
+    def build_arxiv_100k_scale_use_case(
+        self,
+        *,
+        batch_size: int = 32,
+        arxiv_100k_dir: str = "benchmark/ArXiv100k",
+        litsearch_dir: str = "benchmark/LitSearch",
+    ) -> RunArxiv100kScaleUseCase:
+        """Assemble Priority Plan 2 (10,000 -> 100,000 papers) scaling use case."""
+        litsearch_uc = self.build_litsearch_benchmark_use_case(
+            batch_size=batch_size,
+            benchmark_dir=litsearch_dir,
+        )
+        return RunArxiv100kScaleUseCase(
+            litsearch_use_case=litsearch_uc,
+            arxiv_api=ArxivApiClient(
+                api_url=self.pipeline_config.arxiv_api_url,
+                user_agent=self.pipeline_config.user_agent,
+                timeout=self.pipeline_config.timeout,
+                arxiv_sleep_seconds=self.pipeline_config.arxiv_sleep_seconds,
+                pdf_url_template=self.pipeline_config.arxiv_pdf_template,
+            ),
+            embedding_port=self.get_specter_embedding_adapter(),
+            vector_repo=self.get_paper_vector_repository(),
+            parquet_lake=self.get_parquet_data_lake(),
+            parquet_serializer=self.get_parquet_serializer(),
+            search_handler=self.build_multi_vector_search_handler(),
+            readiness_prober=self.get_pipeline_stage_readiness_prober(),
+            vm_disk_probe=SshVmDiskCapacityProbeAdapter(),
+            minio_telemetry=MinioS3StorageTelemetryAdapter() if self.minio_config.enabled else None,
+            postgres_telemetry=PostgresqlStorageTelemetryAdapter() if self.pgvector_config.enabled else None,
+            parquet_lake_bucket=self.minio_config.parquet_lake_bucket,
+            raw_pdf_bucket=self.minio_config.raw_staging_bucket,
+            arxiv_100k_dir=arxiv_100k_dir,
+            litsearch_dir=litsearch_dir,
             batch_size=batch_size,
         )

@@ -18731,3 +18731,9 @@ web/.vite/deps/package.json
 benchmark/LitSearch/ingestion_checkpoint.json
 benchmark/LitSearch/evaluation_checkpoint.json
 benchmark/LitSearch/golden_dataset.json
+benchmark/storage_optimization_1000_report.json
+benchmark/LitSearch/evaluation_checkpoint_100k.json
+benchmark/ArXiv100k/ingestion_checkpoint.json
+benchmark/LitSearch/evaluation_checkpoint_65k.json
+.gitignore
+benchmark/ArXiv100k/candidate_papers_pool.json

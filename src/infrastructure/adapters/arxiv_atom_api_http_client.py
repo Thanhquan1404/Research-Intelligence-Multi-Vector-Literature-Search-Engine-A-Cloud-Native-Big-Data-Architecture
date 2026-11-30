@@ -81,23 +81,73 @@ class ArxivApiClient:
         start: int = 0,
     ) -> list[PaperMetadata]:
         """Query recent papers for category sorted by descending submission date."""
+        return self._query_atom_search(
+            search_query=f"cat:{category}",
+            fallback_category=category,
+            max_results=max_results,
+            start=start,
+        )
+
+    def discover_by_category_window(
+        self,
+        category: str,
+        start_date: str,
+        end_date: str,
+        max_results: int = 200,
+        start: int = 0,
+    ) -> list[PaperMetadata]:
+        """Query papers for category within a submittedDate:[YYYYMMDDHHMM TO YYYYMMDDHHMM] slice."""
+        search_query = f"cat:{category} AND submittedDate:[{start_date} TO {end_date}]"
+        return self._query_atom_search(
+            search_query=search_query,
+            fallback_category=category,
+            max_results=max_results,
+            start=start,
+        )
+
+    def _query_atom_search(
+        self,
+        *,
+        search_query: str,
+        fallback_category: str,
+        max_results: int,
+        start: int = 0,
+    ) -> list[PaperMetadata]:
+        """Execute paginated arXiv Atom search query with polite delay and 429/503 backoff."""
+        params = {
+            "search_query": search_query,
+            "start": max(0, int(start)),
+            "max_results": max_results,
+            "sortBy": "submittedDate",
+            "sortOrder": "descending",
+        }
         try:
-            resp = requests.get(
-                self._api_url,
-                params={
-                    "search_query": f"cat:{category}",
-                    "start": max(0, int(start)),
-                    "max_results": max_results,
-                    "sortBy": "submittedDate",
-                    "sortOrder": "descending",
-                },
-                timeout=self._timeout,
-                headers=self._headers,
-            )
-            resp.raise_for_status()
-            return self.parse_atom_feed(resp.text, fallback_category=category)
-        except Exception as exc:
-            print(f"  arxiv[{category}] error: {type(exc).__name__}: {exc}")
+            for attempt in range(self._max_retries):
+                try:
+                    resp = requests.get(
+                        self._api_url,
+                        params=params,
+                        timeout=self._timeout,
+                        headers=self._headers,
+                    )
+                    if resp.status_code in (429, 503):
+                        wait = self._backoff_base * (2**attempt)
+                        print(
+                            f"  [retry] arXiv[{fallback_category}] HTTP {resp.status_code} "
+                            f"(attempt {attempt + 1}/{self._max_retries}), waiting {wait}s"
+                        )
+                        time.sleep(wait)
+                        continue
+                    resp.raise_for_status()
+                    return self.parse_atom_feed(resp.text, fallback_category=fallback_category)
+                except requests.HTTPError as exc:
+                    if attempt == self._max_retries - 1:
+                        print(f"  arxiv[{fallback_category}] error: {type(exc).__name__}: {exc}")
+                        return []
+                    time.sleep(self._backoff_base * (attempt + 1))
+                except Exception as exc:
+                    print(f"  arxiv[{fallback_category}] error: {type(exc).__name__}: {exc}")
+                    return []
             return []
         finally:
             time.sleep(self._sleep_seconds)

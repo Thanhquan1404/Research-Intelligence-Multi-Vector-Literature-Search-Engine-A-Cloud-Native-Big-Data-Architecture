@@ -20,6 +20,8 @@ USER_SCRIPTS = [
     "run_worker.py",
     "check_ingestion_worker_gateway.py",
     "run_litsearch_benchmark.py",
+    "measure_storage_optimization_1000.py",
+    "run_arxiv_100k_scale.py",
 ]
 
 
