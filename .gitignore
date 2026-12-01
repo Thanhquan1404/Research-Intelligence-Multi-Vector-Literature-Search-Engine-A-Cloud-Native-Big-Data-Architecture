@@ -18737,3 +18737,7 @@ benchmark/ArXiv100k/ingestion_checkpoint.json
 benchmark/LitSearch/evaluation_checkpoint_65k.json
 .gitignore
 benchmark/ArXiv100k/candidate_papers_pool.json
+benchmark/ArXiv100k/concurrency_baseline_report.json
+scripts/run_concurrency_resilience_benchmark.py
+tests/test_scripts_cli.py
+tests/test_scripts_cli.py

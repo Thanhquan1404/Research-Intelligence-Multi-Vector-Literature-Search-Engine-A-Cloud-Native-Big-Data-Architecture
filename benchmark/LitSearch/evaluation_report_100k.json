@@ -1,6 +1,6 @@
 {
   "benchmark": "princeton-nlp/LitSearch@100k",
-  "generated_at_utc": "2026-11-29T20:57:03.606911+00:00",
+  "generated_at_utc": "2026-11-30T04:31:07.405855+00:00",
   "golden_dataset_path": "benchmark/LitSearch/golden_dataset.json",
   "golden_queries_total": 597,
   "retrieval": {
@@ -113,7 +113,7 @@
   },
   "storage": {
     "before": {
-      "captured_at_utc": "2026-11-29T20:39:39.896907+00:00",
+      "captured_at_utc": "2026-11-30T04:27:58.043153+00:00",
       "raw_pdf_bucket": {
         "name": "raw-arxiv-pdfs",
         "bytes": 5078083543,
@@ -122,21 +122,21 @@
       },
       "parquet_lake_bucket": {
         "name": "arxiv-parquet-lake",
-        "bytes": 2491580834,
-        "object_count": 100000,
-        "last_ingested_at": "2026-11-29T20:39:39.739Z"
+        "bytes": 2495328320,
+        "object_count": 100075,
+        "last_ingested_at": "2026-11-30T04:20:35.768Z"
       },
       "pgvector_store": {
-        "embeddings_rows": 100000,
-        "embeddings_bytes": 129572864,
-        "chunks_rows": 1132,
-        "chunks_bytes": 1540096,
-        "indexes_bytes": 952377344,
-        "total_bytes": 1985404928
+        "embeddings_rows": 100075,
+        "embeddings_bytes": 129695744,
+        "chunks_rows": 1256,
+        "chunks_bytes": 1736704,
+        "indexes_bytes": 953966592,
+        "total_bytes": 1988444160
       }
     },
     "after": {
-      "captured_at_utc": "2026-11-29T20:55:51.977594+00:00",
+      "captured_at_utc": "2026-11-30T04:29:37.088007+00:00",
       "raw_pdf_bucket": {
         "name": "raw-arxiv-pdfs",
         "bytes": 5078083543,
@@ -145,17 +145,17 @@
       },
       "parquet_lake_bucket": {
         "name": "arxiv-parquet-lake",
-        "bytes": 0,
-        "object_count": 0,
-        "last_ingested_at": null
+        "bytes": 2495328320,
+        "object_count": 100075,
+        "last_ingested_at": "2026-11-30T04:20:35.768Z"
       },
       "pgvector_store": {
-        "embeddings_rows": 100000,
-        "embeddings_bytes": 129572864,
-        "chunks_rows": 1132,
-        "chunks_bytes": 1540096,
-        "indexes_bytes": 952377344,
-        "total_bytes": 1985404928
+        "embeddings_rows": 100075,
+        "embeddings_bytes": 129695744,
+        "chunks_rows": 1256,
+        "chunks_bytes": 1736704,
+        "indexes_bytes": 953966592,
+        "total_bytes": 1988444160
       }
     }
   }
