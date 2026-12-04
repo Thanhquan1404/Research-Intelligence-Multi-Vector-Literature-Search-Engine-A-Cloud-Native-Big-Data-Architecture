@@ -14,10 +14,10 @@ _ARXIV_CATEGORY_PATTERN = re.compile(r"^[a-zA-Z\-]+(\.[a-zA-Z\-]+)?$")
 class WorkerSettingsValidator:
     """Validates loop interval, paper fetch limits, and arXiv category codes."""
 
-    MIN_INTERVAL_SECONDS = 60
+    MIN_INTERVAL_SECONDS = 5
     MAX_INTERVAL_SECONDS = 86400
     MIN_PAPER_LIMIT = 1
-    MAX_PAPER_LIMIT = 50
+    MAX_PAPER_LIMIT = 200
 
     def validate(self, request: WorkerSettingsRequestDTO) -> list[str]:
         """Return list of validation errors; empty list means valid."""

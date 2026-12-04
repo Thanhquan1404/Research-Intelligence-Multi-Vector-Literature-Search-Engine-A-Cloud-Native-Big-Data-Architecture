@@ -15,6 +15,7 @@ from configs.ingestion_worker_orchestration_config import (
 from configs.kafka_streaming_orchestration_config import (
     KafkaStreamingOrchestrationConfig,
 )
+from configs.kaggle_csv_ingestion_config import KaggleCsvIngestionConfig
 from configs.minio_storage_service_config import MinioStorageServiceConfig
 from configs.multi_vector_search_config import MultiVectorSearchConfig
 from configs.pgvector_storage_config import PgvectorStorageConfig
@@ -49,6 +50,15 @@ from src.application.use_cases.run_arxiv_100k_scale_use_case import (
 )
 from src.application.use_cases.run_arxiv_pipeline_use_case import (
     RunArxivPipelineUseCase,
+)
+from src.application.use_cases.run_kaggle_csv_ingestion_use_case import (
+    RunKaggleCsvIngestionUseCase,
+)
+from src.infrastructure.adapters.chunked_kaggle_csv_paper_reader_adapter import (
+    ChunkedKaggleCsvPaperReaderAdapter,
+)
+from src.domain.services.paper_text_quality_gate_evaluator import (
+    PaperTextQualityGateEvaluator,
 )
 from src.application.use_cases.run_litsearch_benchmark_use_case import (
     RunLitSearchBenchmarkUseCase,
@@ -491,6 +501,7 @@ class PipelineDependencyInjectionContainer:
         on_progress: Callable[[int, int, str], None] | None = None,
         *,
         force_reembed: bool = False,
+        limit: int | None = None,
     ) -> ArxivPaperVectorizationStation:
         """Build Station 5: ArxivPaperVectorizationStation."""
         preprocessor = PaperNlpTextPreprocessor()
@@ -524,7 +535,7 @@ class PipelineDependencyInjectionContainer:
             text_gate=text_gate,
             vector_gate=vector_gate,
             emitter=emitter or self.get_event_emitter(),
-            limit=self.vectorization_config.limit_papers,
+            limit=self.vectorization_config.limit_papers if limit is None else limit,
             on_progress=on_progress,
             force_reembed=force_reembed,
             blob_storage=self.get_transient_blob_storage(),
@@ -772,4 +783,23 @@ class PipelineDependencyInjectionContainer:
             arxiv_100k_dir=arxiv_100k_dir,
             litsearch_dir=litsearch_dir,
             batch_size=batch_size,
+        )
+
+    def build_kaggle_csv_ingestion_use_case(self) -> RunKaggleCsvIngestionUseCase:
+        """Assemble chunked 5-10 MB Kaggle CSV ingestion use case with Burn-Mode stations."""
+        kaggle_cfg = KaggleCsvIngestionConfig.from_env()
+        csv_stream = ChunkedKaggleCsvPaperReaderAdapter(
+            csv_path=kaggle_cfg.csv_path,
+            pdf_url_template=self.pipeline_config.arxiv_pdf_template,
+        )
+        return RunKaggleCsvIngestionUseCase(
+            csv_stream=csv_stream,
+            ingest_station=self.build_ingest_station(),
+            structuring_station=self.build_structuring_station(),
+            vectorization_station=self.build_vectorization_station(limit=0),
+            doc_repo=self.get_document_repository(),
+            vector_repo=self.get_paper_vector_repository(),
+            rejected_registry=self.get_rejected_paper_registry(),
+            abstract_quality_gate=PaperTextQualityGateEvaluator(min_tokens=50, min_density=0.80),
+            checkpoint_path=kaggle_cfg.checkpoint_path,
         )

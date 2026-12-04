@@ -87,6 +87,7 @@ class ArxivPaperIngestionStation:
         self._rejected_registry = rejected_registry or NullRejectedPaperRegistry()
         self._abstract_quality_gate = abstract_quality_gate
         self._abstract_preprocessor = abstract_preprocessor or PaperNlpTextPreprocessor()
+        self._last_staging_errors: list[str] = []
 
     @property
     def station_name(self) -> str:
@@ -131,7 +132,7 @@ class ArxivPaperIngestionStation:
             else self._rejected_registry.load_rejected_ids()
         )
         discovered: list[PaperMetadata] = []
-        max_pages_per_category = 5
+        max_pages_per_category = 50
         page_size = max(1, self._limit)
 
         for category in self._categories:
@@ -181,6 +182,7 @@ class ArxivPaperIngestionStation:
     ) -> list[IngestRecord]:
         """Download or reuse cached PDFs for papers and stage to MinIO."""
         records: list[IngestRecord] = []
+        self._last_staging_errors = []
         total = len(papers)
         for index, paper in enumerate(papers, start=1):
             force = self._force_download or self._allow_overwrite_existing
@@ -265,6 +267,7 @@ class ArxivPaperIngestionStation:
                             },
                         )
                     except Exception as exc:
+                        self._last_staging_errors.append(f"{paper.arxiv_id}: {type(exc).__name__}: {exc}")
                         self._dlq.route_failure(
                             native_id=paper.arxiv_id,
                             stage="staging",
@@ -303,15 +306,27 @@ class ArxivPaperIngestionStation:
 
         records = self.download(papers, save_log=True)
         failed_count = sum(1 for r in records if r.error is not None)
-        status = "OK" if failed_count == 0 else ("WARNING" if failed_count < len(records) else "FAIL")
+        staging_failed = len(self._last_staging_errors)
+        status = (
+            "OK"
+            if (failed_count == 0 and staging_failed == 0)
+            else ("FAIL" if records and failed_count >= len(records) else "WARNING")
+        )
+        err_msg = (
+            f"MinIO staging failed for {staging_failed} paper(s): {self._last_staging_errors[0]}"
+            if staging_failed > 0
+            else None
+        )
 
         return StationResult(
             station_name=self.station_name,
             status=status,
+            error=err_msg,
             details={
                 "discovered_count": len(papers),
                 "downloaded_count": len(records),
                 "failed_count": failed_count,
+                "staging_failed_count": staging_failed,
                 "papers": papers,
                 "records": records,
             },

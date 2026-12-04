@@ -233,10 +233,19 @@ class RunManagedIngestionWorkerUseCase:
                 vectorized_count,
             )
 
+            cycle_status = "SUCCESS"
+            zero_discovery_msg: str | None = None
+            if trigger_source == "manual" and discovered_count == 0:
+                cycle_status = "WARNING"
+                zero_discovery_msg = (
+                    "No new unseen papers discovered across configured categories within scan window."
+                )
+                logger.warning("[%s] %s", cycle_id, zero_discovery_msg)
+
             report = IngestionWorkerCycleReport(
                 cycle_id=cycle_id,
                 trigger_source=trigger_source,
-                status="SUCCESS",
+                status=cycle_status,
                 started_at_utc=started_at,
                 finished_at_utc=_utc_now_iso(),
                 duration_seconds=round(time.perf_counter() - t0, 3),
@@ -246,6 +255,7 @@ class RunManagedIngestionWorkerUseCase:
                 downloaded_count=downloaded_count,
                 structured_count=structured_count,
                 vectorized_count=vectorized_count,
+                error_message=zero_discovery_msg,
                 stations=stations_log,
             )
             self._repo.append_cycle_report(report)

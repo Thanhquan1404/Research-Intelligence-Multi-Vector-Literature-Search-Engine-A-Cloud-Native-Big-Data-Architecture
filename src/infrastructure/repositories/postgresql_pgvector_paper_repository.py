@@ -54,6 +54,11 @@ class PostgresqlPgvectorPaperRepository(
         """Format Python float list into pgvector string '[v1, v2, ...]'."""
         return "[" + ",".join(f"{x:.6f}" for x in vec) + "]"
 
+    @staticmethod
+    def _clean_pg_text(value: str | None) -> str | None:
+        """Strip NUL (0x00) bytes forbidden in PostgreSQL UTF-8 TEXT columns."""
+        return value.replace("\x00", "") if value is not None else None
+
     def save_paper_vector(self, record: PaperVectorRecord) -> None:
         """Persist or update paper vector record and all semantic chunks in PostgreSQL."""
         conn = self._get_connection()
@@ -87,10 +92,10 @@ class PostgresqlPgvectorPaperRepository(
                         centroid_distance = EXCLUDED.centroid_distance;
                     """,
                     (
-                        record.arxiv_id,
-                        record.title,
-                        record.primary_category,
-                        record.abstract_text,
+                        self._clean_pg_text(record.arxiv_id),
+                        self._clean_pg_text(record.title),
+                        self._clean_pg_text(record.primary_category),
+                        self._clean_pg_text(record.abstract_text),
                         paper_vec_str,
                         abs_vec_str,
                         method_vec_str,
@@ -118,12 +123,12 @@ class PostgresqlPgvectorPaperRepository(
                             chunk_vector = EXCLUDED.chunk_vector;
                         """,
                         (
-                            chunk.chunk_id,
-                            chunk.arxiv_id,
-                            chunk.section_heading,
-                            chunk.imrad_role,
+                            self._clean_pg_text(chunk.chunk_id),
+                            self._clean_pg_text(chunk.arxiv_id),
+                            self._clean_pg_text(chunk.section_heading),
+                            self._clean_pg_text(chunk.imrad_role),
                             chunk.chunk_index,
-                            chunk.chunk_text,
+                            self._clean_pg_text(chunk.chunk_text),
                             chunk.token_count,
                             chunk_vec_str,
                         ),
@@ -141,12 +146,12 @@ class PostgresqlPgvectorPaperRepository(
         conn = self._get_connection()
         try:
             with conn.cursor() as cur:
-                paper_rows = [
-                    (
-                        r.arxiv_id,
-                        r.title,
-                        r.primary_category,
-                        r.abstract_text,
+                paper_rows_map = {
+                    self._clean_pg_text(r.arxiv_id): (
+                        self._clean_pg_text(r.arxiv_id),
+                        self._clean_pg_text(r.title),
+                        self._clean_pg_text(r.primary_category),
+                        self._clean_pg_text(r.abstract_text),
                         self._format_vector(r.paper_vector),
                         self._format_vector(r.abstract_vector),
                         self._format_vector(r.method_vector) if r.method_vector is not None else None,
@@ -155,7 +160,8 @@ class PostgresqlPgvectorPaperRepository(
                         r.centroid_distance,
                     )
                     for r in records
-                ]
+                }
+                paper_rows = list(paper_rows_map.values())
                 execute_values(
                     cur,
                     """
@@ -180,20 +186,21 @@ class PostgresqlPgvectorPaperRepository(
                     page_size=64,
                 )
 
-                chunk_rows = [
-                    (
-                        c.chunk_id,
-                        c.arxiv_id,
-                        c.section_heading,
-                        c.imrad_role,
+                chunk_rows_map = {
+                    self._clean_pg_text(c.chunk_id): (
+                        self._clean_pg_text(c.chunk_id),
+                        self._clean_pg_text(c.arxiv_id),
+                        self._clean_pg_text(c.section_heading),
+                        self._clean_pg_text(c.imrad_role),
                         c.chunk_index,
-                        c.chunk_text,
+                        self._clean_pg_text(c.chunk_text),
                         c.token_count,
                         self._format_vector(c.vector),
                     )
                     for r in records
                     for c in r.chunks
-                ]
+                }
+                chunk_rows = list(chunk_rows_map.values())
                 if chunk_rows:
                     execute_values(
                         cur,

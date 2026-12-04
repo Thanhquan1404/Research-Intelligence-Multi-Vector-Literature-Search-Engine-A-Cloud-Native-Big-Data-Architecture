@@ -10,15 +10,15 @@ class WorkerSettingsRequestDTO(BaseModel):
 
     loop_interval_seconds: int = Field(
         ...,
-        ge=60,
+        ge=5,
         le=86400,
-        description="Seconds between scheduled cycles (60s to 86400s).",
+        description="Seconds between scheduled cycles (5s to 86400s).",
     )
     paper_limit: int = Field(
         ...,
         ge=1,
-        le=50,
-        description="Maximum number of papers to fetch per cycle (1 to 50).",
+        le=200,
+        description="Maximum number of papers to fetch per cycle (1 to 200).",
     )
     categories: list[str] | None = Field(
         default=None,

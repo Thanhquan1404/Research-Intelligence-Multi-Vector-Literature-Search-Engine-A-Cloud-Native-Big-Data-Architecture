@@ -139,7 +139,28 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         combined_text = "\n\n".join(method_texts)
         return combined_text, method_pairs
 
-    def process_single_paper(self, document: dict[str, Any]) -> dict[str, Any]:
+    def _embed_texts_batched(
+        self,
+        texts: list[str],
+        batch_size: int = 32,
+    ) -> list[list[float]]:
+        """Embed texts in bounded batches to maximize GPU throughput and avoid socket timeouts."""
+        if not texts:
+            return []
+        if len(texts) <= batch_size:
+            return self._embedding_model.embed_texts(texts)
+        vectors: list[list[float]] = []
+        for i in range(0, len(texts), batch_size):
+            vectors.extend(self._embedding_model.embed_texts(texts[i : i + batch_size]))
+        return vectors
+
+    def process_single_paper(
+        self,
+        document: dict[str, Any],
+        *,
+        precomputed_abstract_vector: list[float] | None = None,
+        persist: bool = True,
+    ) -> dict[str, Any]:
         """Process a single structured document into vectors, recording stage durations."""
         start_total = time.perf_counter()
         timings: dict[str, float] = {}
@@ -207,11 +228,14 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
                 method_gate.reason,
             )
 
-        # 3. Model Embedding (Abstract)
+        # 3. Model Embedding (Abstract — reuse cross-paper batched vector when provided)
         t1 = time.perf_counter()
-        abstract_prompt = f"{title} [SEP] {clean_abstract}" if title else clean_abstract
-        abstract_vectors = self._embedding_model.embed_texts([abstract_prompt])
-        abstract_vector = abstract_vectors[0] if abstract_vectors else [0.0] * 768
+        if precomputed_abstract_vector is not None:
+            abstract_vector = precomputed_abstract_vector
+        else:
+            abstract_prompt = f"{title} [SEP] {clean_abstract}" if title else clean_abstract
+            abstract_vectors = self._embed_texts_batched([abstract_prompt])
+            abstract_vector = abstract_vectors[0] if abstract_vectors else [0.0] * 768
         timings["abstract_embedding_ms"] = (time.perf_counter() - t1) * 1000.0
 
         # 4. Semantic Chunking (Methods - Only executed if Method Gate Passed)
@@ -229,7 +253,7 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
                         section_heading=heading,
                         imrad_role="methods",
                         text=clean_sec_text,
-                        embed_fn=self._embedding_model.embed_texts,
+                        embed_fn=self._embed_texts_batched,
                     )
                     chunks.extend(sec_chunks)
             elif clean_methods:
@@ -238,7 +262,7 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
                     section_heading="Methodology",
                     imrad_role="methods",
                     text=clean_methods,
-                    embed_fn=self._embedding_model.embed_texts,
+                    embed_fn=self._embed_texts_batched,
                 )
         timings["semantic_chunking_ms"] = (time.perf_counter() - t2) * 1000.0
 
@@ -256,7 +280,8 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
 
         # 6. Repository Persistence / Console Output
         t4 = time.perf_counter()
-        self._vector_repo.save_paper_vector(record)
+        if persist:
+            self._vector_repo.save_paper_vector(record)
         timings["persistence_ms"] = (time.perf_counter() - t4) * 1000.0
 
         timings["total_duration_ms"] = (time.perf_counter() - start_total) * 1000.0
@@ -268,12 +293,15 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
             total_duration_ms=timings["total_duration_ms"],
         )
 
-        return {
+        out: dict[str, Any] = {
             "arxiv_id": arxiv_id,
             "status": "success",
             "chunk_count": len(chunks),
             "timings": timings,
         }
+        if not persist:
+            out["_record"] = record
+        return out
 
     def _extract_doc_arxiv_id(self, doc: dict[str, Any]) -> str:
         front_matter = doc.get("front_matter", {}) or {}
@@ -341,6 +369,10 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
         total_chunks = 0
         paper_timings: list[dict[str, Any]] = []
 
+        # Pre-batch abstract embeddings across all pending documents (up to 32 per RPC)
+        pending_docs: list[tuple[int, dict[str, Any], str, str, str | None]] = []
+        abstract_prompts: list[str] = []
+        prompt_indices: list[int] = []
         for idx, doc in enumerate(documents, start=1):
             aid = self._extract_doc_arxiv_id(doc) or f"doc_{idx}"
             front_matter = doc.get("front_matter", {}) or {}
@@ -351,12 +383,46 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
             if not self._force_reembed and self._vector_repo.paper_vector_exists(aid):
                 skipped_count += 1
                 continue
+            title = str(doc.get("title") or front_matter.get("title") or "")
+            abs_raw = front_matter.get("abstract") or doc.get("abstract")
+            abs_text = str(abs_raw.get("knowledge")) if isinstance(abs_raw, dict) else str(abs_raw or "")
+            clean_abs = self._preprocessor.clean_text(abs_text)
+            if self._text_gate.evaluate(clean_abs).passed:
+                prompt_indices.append(len(pending_docs))
+                abstract_prompts.append(f"{title} [SEP] {clean_abs}" if title else clean_abs)
+            pending_docs.append((idx, doc, aid, primary_cat, lake_key))
+
+        precomputed_abstracts: dict[int, list[float]] = {}
+        if abstract_prompts:
+            try:
+                batch_vecs = self._embed_texts_batched(abstract_prompts, batch_size=32)
+                for p_idx, vec in zip(prompt_indices, batch_vecs):
+                    precomputed_abstracts[p_idx] = vec
+            except Exception as batch_exc:
+                logger.warning(
+                    "Batched abstract embedding failed (%s); falling back to per-paper embedding.",
+                    batch_exc,
+                )
+
+        use_batch_save = (
+            hasattr(self._vector_repo, "save_paper_vectors_batch")
+            and len(pending_docs) > 1
+        )
+        pending_records: list[Any] = []
+
+        for p_idx, (idx, doc, aid, primary_cat, lake_key) in enumerate(pending_docs):
             if self._on_progress:
                 self._on_progress(idx, len(documents), aid)
 
             try:
-                res = self.process_single_paper(doc)
+                res = self.process_single_paper(
+                    doc,
+                    precomputed_abstract_vector=precomputed_abstracts.get(p_idx),
+                    persist=not use_batch_save,
+                )
                 if res.get("status") == "success":
+                    if use_batch_save and "_record" in res:
+                        pending_records.append(res.pop("_record"))
                     vectorized_count += 1
                 else:
                     skipped_count += 1
@@ -381,6 +447,17 @@ class ArxivPaperVectorizationStation(PipelineStationProtocol):
                     f"{type(e).__name__}: {e}",
                     mark_rejected=isinstance(e, ValueError),
                 )
+
+        if use_batch_save and pending_records:
+            try:
+                self._vector_repo.save_paper_vectors_batch(pending_records)
+            except Exception as batch_db_exc:
+                logger.warning(
+                    "Bulk batch save failed (%s); falling back to per-record save.",
+                    batch_db_exc,
+                )
+                for rec in pending_records:
+                    self._vector_repo.save_paper_vector(rec)
 
         total_station_duration_s = time.perf_counter() - start_station
         avg_paper_ms = (

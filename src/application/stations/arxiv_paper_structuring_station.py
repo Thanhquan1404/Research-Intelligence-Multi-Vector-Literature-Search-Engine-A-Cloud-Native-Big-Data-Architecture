@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import tempfile
 import time
 import traceback
@@ -301,7 +302,10 @@ class ArxivPaperStructuringStation:
             )
             return result
         finally:
-            if temp_file_created and pdf_path and pdf_path.exists():
+            should_burn_local = self._burn_raw_after_structuring and not isinstance(
+                self._blob_storage, NullTransientBlobStorage
+            )
+            if (temp_file_created or should_burn_local) and pdf_path and pdf_path.exists():
                 pdf_path.unlink(missing_ok=True)
 
         self._emitter.emit(
@@ -416,6 +420,7 @@ class ArxivPaperStructuringStation:
                     self._parquet_lake_bucket, parquet_key, parquet_bytes
                 )
             except Exception as p_exc:
+                result["parquet_error"] = f"{type(p_exc).__name__}: {p_exc}"
                 self._blob_storage.burn_blob(self._raw_staging_bucket, raw_s3_key)
                 self._dlq.route_failure(
                     native_id=aid,
@@ -481,9 +486,11 @@ class ArxivPaperStructuringStation:
         self._emitter.emit("run.started", total=len(entries))
         try:
             total = len(entries)
-            for idx, (entry, fallback_title) in enumerate(entries, start=1):
+
+            def _process_safe(item: tuple[IngestRecord, str]) -> dict[str, Any]:
+                entry, fallback_title = item
                 try:
-                    res = self.process_one(
+                    return self.process_one(
                         entry,
                         meta_map.get(entry.native_id),
                         fallback_title=fallback_title,
@@ -503,13 +510,21 @@ class ArxivPaperStructuringStation:
                         traceback_str=traceback.format_exc(limit=2),
                         raw_pdf_burned=True,
                     )
-                    res = {
+                    return {
                         "doc_id": f"arxiv_{entry.native_id}",
                         "arxiv_id": entry.native_id,
                         "title": fallback_title,
                         "status": "quarantined",
                         "reasons": [err_reason],
                     }
+
+            if total > 1:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                    batch_results = list(pool.map(_process_safe, entries))
+            else:
+                batch_results = [_process_safe(item) for item in entries]
+
+            for idx, res in enumerate(batch_results, start=1):
                 results.append(res)
                 if on_progress is not None:
                     on_progress(idx, total, res)
@@ -604,10 +619,21 @@ class ArxivPaperStructuringStation:
 
         counts = summary.get("counts", {})
         quarantined = counts.get("quarantined", 0)
-        status = "OK" if quarantined == 0 else "WARNING"
+        parquet_errors = [
+            p.get("parquet_error")
+            for p in summary.get("papers", [])
+            if isinstance(p, dict) and p.get("parquet_error")
+        ]
+        status = "OK" if (quarantined == 0 and not parquet_errors) else "WARNING"
+        err_msg = (
+            f"Parquet upload failed for {len(parquet_errors)} paper(s): {parquet_errors[0]}"
+            if parquet_errors
+            else None
+        )
 
         return StationResult(
             station_name=self.station_name,
             status=status,
+            error=err_msg,
             details={"summary": summary},
         )
